@@ -37,8 +37,8 @@ test "frozen show --callers tracks repeated-call removal, stays lazy, and refuse
         let id = k2r_identity()?
         let prof = blood.drive_core.RunProfile.off()
 
-        let src2 = "namespace example\npriv fn make() -> u64 { 21 }\npub fn main() -> u64 {\n"
-        src2.push("    let x = make()\n    let y = make()\n    x + y\n}\n")
+        let src2 = "namespace example\npriv fn make() -> u64 { 21 }\npub fn main() -> u8 {\n"
+        src2.push("    let x = make()\n    let y = make()\n    if x + y == 42 { 0 } else { 1 }\n}\n")
         k2r_put("$root/main.blood", src2)?
         callers_check_clean(db, root, id)?
 
@@ -68,7 +68,7 @@ test "frozen show --callers tracks repeated-call removal, stays lazy, and refuse
 
         // Remove one call: still 1 caller; the stale pin opened earlier must report Superseded.
         let src1 = "namespace example\npriv fn make() -> u64 { 21 }\n"
-        src1.push("pub fn main() -> u64 { make() }\n")
+        src1.push("pub fn main() -> u8 { if make() == 21 { 0 } else { 1 } }\n")
         k2r_put("$root/main.blood", src1)?
         callers_check_clean(db, root, id)?
         let stale_scan = try read.pin.scan_form_refs([], [], [])
@@ -83,7 +83,7 @@ test "frozen show --callers tracks repeated-call removal, stays lazy, and refuse
         assert r1.text.contains("\"example.main\"")
 
         // Remove both calls: 0 callers.
-        let src0 = "namespace example\npriv fn make() -> u64 { 21 }\npub fn main() -> u64 { 0 }\n"
+        let src0 = "namespace example\npriv fn make() -> u64 { 21 }\npub fn main() -> u8 { 0 }\n"
         k2r_put("$root/main.blood", src0)?
         callers_check_clean(db, root, id)?
         let inv0 = callers_frozen_inv(db, ["example.make"], .Direct, .Calls, .Json)

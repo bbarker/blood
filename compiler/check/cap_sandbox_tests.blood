@@ -1928,7 +1928,7 @@ test "cap sandbox Law S1 Cap.Poll: one-way widening from descriptor caps and no 
     // 3b. A root entry's own need meets the same widened ceiling: `fn main() needs { std.sys.Poll }`
     //     checks in a [.Net] package (descriptor caps widen into Poll, exactly like `provide`), and
     //     a zero-cap package is still refused.
-    let need_poll = "namespace app; fn main() -> u64 needs { std.sys.Poll } { std.sys.Poll.wait() }"
+    let need_poll = "namespace app; fn main() -> u8 needs { std.sys.Poll } { let _ = std.sys.Poll.wait(); 0u8 }"
     assert cs_status_pkg(w, need_poll, "apps/netonly/np.blood", "app.main", pkg_net.clone(), row_pkgs.clone()) == "ok"
     assert cs_status_pkg(w, need_poll, "apps/netonly/np2.blood", "app.main", pkg_proc.clone(), row_pkgs.clone()) == "ok"
     assert std.text.starts_with(cs_status_pkg(w, need_poll, "apps/netonly/np0.blood", "app.main", pkg_empty.clone(), row_pkgs.clone()), "rej:service_wiring:")
@@ -1966,7 +1966,7 @@ test "cap sandbox Law S1 Cap.TlsRoots: one-way widening from Fs and no TlsRoots-
     let pkg_empty = blood.PkgMeta { caps: 0u32, ..pkg_fs.clone() }
 
     assert cs_status_pkg(w, "namespace app; fn main() { let _ = provide { std.sys.TlsRoots.Live } { std.sys.TlsRoots.roots() }; }", "apps/tlsonly/m1.blood", "app.main", pkg_fs.clone(), row_pkgs.clone()) == "ok"
-    assert cs_status_pkg(w, "namespace app; fn main() -> u64 needs { std.sys.TlsRoots } { std.sys.TlsRoots.roots() }", "apps/tlsonly/m2.blood", "app.main", pkg_fs.clone(), row_pkgs.clone()) == "ok"
+    assert cs_status_pkg(w, "namespace app; fn main() -> u8 needs { std.sys.TlsRoots } { let _ = std.sys.TlsRoots.roots(); 0u8 }", "apps/tlsonly/m2.blood", "app.main", pkg_fs.clone(), row_pkgs.clone()) == "ok"
     let net_fail = cs_status_pkg(w, "namespace app; fn main() { let _ = provide { std.sys.TlsRoots.Live } { std.sys.TlsRoots.roots() }; }", "apps/tlsonly/m3.blood", "app.main", pkg_net, row_pkgs.clone())
     assert std.text.starts_with(net_fail, "rej:service_wiring:") && net_fail.contains("`.Fs`") && !net_fail.contains("`.TlsRoots`")
     assert std.text.starts_with(cs_status_pkg(w, "namespace app; fn main() { let _ = provide { std.sys.TlsRoots.Live } { std.sys.TlsRoots.roots() }; }", "apps/tlsonly/m4.blood", "app.main", pkg_empty, row_pkgs.clone()), "rej:service_wiring:")
@@ -2068,7 +2068,7 @@ test "cap sandbox: a zero-cap root cannot launder a trait impl's Fs need through
     let src = "namespace std.sys;\nservice Fs { fn read() -> u64; }\nlayer SystemFs: Fs { fn read() -> u64 { 1u64 } }\ntrait Run { fn go(x: Self) -> u64 }\nstruct Thing { n: u64 }\nimpl Run for Thing { fn go(x: Thing) -> u64 { x.n } }\n"
     let std_id = blood.PackageId.of_root("std")
     let zero = blood.PkgMeta { id: blood.PackageId.of_root("apps/demo"), trust: blood.PackageTrust.User, allow_ffi: false, is_root: true, is_external: false, caps: 0u32, test_caps: 0u32, root: "apps/demo", entry: "app.main" }
-    let body = "namespace app; fn main() -> u64 needs { std.sys.Fs } { std.sys.Run.go(std.sys.Thing { n: 1u64 }) }"
+    let body = "namespace app; fn main() -> u8 needs { std.sys.Fs } { let _ = std.sys.Run.go(std.sys.Thing { n: 1u64 }); 0u8 }"
     let rows: Vec<blood.PackageId> = [std_id, std_id, std_id, std_id, std_id]
     let w = cs_world("std.sys", src, "std/sys/entry_impl.blood")?
     cs_attach_impl_need(mut w.env, 4, 0u32, 0, 1)?

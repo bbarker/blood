@@ -556,6 +556,35 @@ pub fn provide_entry_needs_caps(env: Env, at: blood.Site) fails { blood.Rejected
     for p in needs { provide_entry_need_caps(env, p, at)? }
 }
 
+/// Whether `env` is the `main` that a local package's manifest names as its program's `entry`. An
+/// `entry` may also name an `@export` function, for a C library, and that is no program.
+priv fn provide_is_manifest_program(env: Env) -> bool {
+    let .Some(pkg) = env.pkg else { return false }
+    let .Fn { export_name, .. } = env.own.node else { return false }
+    env.subject_kind is .TopFn && env.visibility is .Public && !pkg.is_external
+        && pkg.entry == env.home && provide_entry_name(env.home)
+        && export_name is .None && env.own.generics.len() == 0
+}
+
+/// Refuses a program's `main` that no build can start (#2567): it takes no parameters, and it
+/// returns `()` or a `u8`, its exit status. The emitter keeps the same rule for an entry that only
+/// a build names (`emit_entry_unit_labeled`), but it has no source to point at.
+pub fn provide_program_shape(env: Env, mut s: State, params: u64) fails { blood.Rejected, blood.Unsupported } {
+    if !provide_is_manifest_program(env) { return }
+    let at = blood.Site.Decl { part: blood.DeclSitePart.Header }
+    if params != 0 {
+        fail reject(at, blood.Code.ArgumentArityMismatch, [blood.DiagArg.Word { text: "a program's `main` takes no parameters: read its arguments with `std.os.args()`" }])
+    }
+    let declared = s.ret
+    let ret = refine_unwrap(env, mut s, declared, at)?
+    match s.b.g.types.nodes[blood.Ordinal.index(ret)] {
+        .Unit | .Int { signed: false, bits: 8 } => {}
+        _ => fail reject(at, blood.Code.TypeMismatch, [
+            blood.DiagArg.Word { text: "a program's `main` returns `()` or `u8`, its exit status, but this one returns ${agg_ty_text(s, ret, at)?}" },
+        ])
+    }
+}
+
 priv fn provide_dep_pkg_ffi_listed(pkg: blood.PkgMeta, dep: blood.PackageId, dep_trust: blood.PackageTrust) -> bool {
     if !(dep_trust is blood.PackageTrust.User) { return false }
     if dep == pkg.id || dep == blood.PackageId.of_root("std") || dep == blood.PackageId.of_root("compiler") { return false }
