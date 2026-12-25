@@ -124,6 +124,43 @@ test "an array length that is not a written number says what to use instead" {
     assert parse_refused_saying("fn f(xs: [u8; -1]) {}", 14, "expected integer type size")?
 }
 
+/// The length of the array type of the first constant in `src`.
+priv fn const_len(src: str) -> Option<u32> fails { Rejected } {
+    let s = parse(src)?
+    match s.items[0].kind {
+        SurfaceItemKind.Const { ty, .. } => match s.types[ty.index()].kind { SurfaceTypeKind.Array { len, .. } => .Some(len), _ => .None }
+        _ => .None
+    }
+}
+
+test "a constant's array length can be counted from its list" {
+    assert const_len("const NAMES: [str; _] = [\"a\", \"b\", \"c\"]")? == .Some(3)
+    assert const_len("pub const NAMES: [str; _] = [\n    \"a\"\n    \"b\"\n]")? == .Some(2)
+    assert const_len("const NONE: [u8; _] = []")? == .Some(0)
+    assert const_len("const ZEROS: [u8; _] = [0; 4]")? == .Some(4)
+    assert const_len("const KEY: [u8; _] = b\":id\"")? == .Some(3)
+    // A list of lists counts the outer one, and the inner length is still written.
+    assert const_len("const GRID: [[u8; 2]; _] = [[1, 2], [3, 4], [5, 6]]")? == .Some(3)
+    assert const_len("const XS: [u8; 2] = [1, 2]")? == .Some(2)
+}
+
+test "an array length is counted nowhere else" {
+    let count = "`_` as a length counts the items of the constant's own list, as in `const XS: [u8; _] = [1, 2]`: write the length as a number here"
+    for (src, at) in [
+        ("const XS: [u8; _] = OTHER", 15u32),
+        ("const XS: [u8; _] = [i for i in 0..3]", 15),
+        ("const XS: ([u8; _], u8) = ([1], 2)", 16),
+        ("const XS: Row<[u8; _]> = [1]", 19),
+    ] { assert parse_refused_saying(src, at, count)? }
+    let number = "expected a written-out number as the array's length, as in `[u8; 4]` or `[0; 4]`; for any other length, use a `Vec` (`Vec.filled(n, x)`, where `n` is a `u64`) or take a slice (`[u8]`)"
+    for (src, at) in [
+        ("const XS: [[u8; _]; 1] = [[1]]", 16u32),
+        ("const XS: [u8; 1] = [0; _]", 24),
+        ("fn f(xs: [u8; _]) {}", 14),
+        ("fn f() { let xs: [u8; _] = [1] }", 22),
+    ] { assert parse_refused_saying(src, at, number)? }
+}
+
 test "view is a type of its own in a field, a result and a type argument" {
     let t = type_fixture("Vec<view str>")?
     assert match t.types[1].kind { SurfaceTypeKind.View { elem } => elem.index() == 0, _ => false };
