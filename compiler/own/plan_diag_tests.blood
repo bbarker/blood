@@ -534,6 +534,33 @@ test "own view_escapes moved_read_param and live_view retain non-zero Expr span 
     assert !pd_has_tag(d_ro.args, "param")
 }
 
+/// `patch(mut l, mut r, r.next())` said to finish a view of `r` or to clone it. There is no view to
+/// finish, and what `next` writes to a clone is lost.
+test "own live_view: a later argument that uses an earlier mut argument says so" {
+    let head = """
+        namespace p
+        struct Rng { state: u64 }
+        struct Level { total: u64 }
+        fn next(mut r: Rng) -> u64 { r.state += 1; r.state }
+        fn patch(mut l: Level, mut r: Rng, n: u64) { l.total += n + r.state }
+        fn seen(_k: u64, r: view Rng, n: u64) -> u64 { r.state + n }
+        """
+    let later = compile_probe_closed("${head}fn bad(mut l: Level, mut r: Rng) { patch(mut l, mut r, 3 + next(mut r)) }", ".bad")?
+    let refused = pd_reject(later.cfg, later.env, later.callees)?
+    assert refused.code is blood.Code.LiveView && pd_has_tag(refused.args, "mut_arg")
+    let pres = blood.Presentation { name: "p.bad", docs: "", locals: ["l", "r"], slots: [] }
+    let said = blood.drive_core.diag_row_message(blood.drive_core.diag_row(blood.drive.Why.Rejected { diags: [refused] }, blood.drive_core.slot_names_of(.Some(pres))))
+    assert said.contains("cannot use `r` here: an earlier `mut` argument holds it until this call runs") && !said.contains("clone")
+
+    let first = compile_probe_closed("${head}fn good(mut l: Level, mut r: Rng) { let n = 3 + next(mut r); patch(mut l, mut r, n) }", ".good")?
+    assert first.verdict == "accepted"
+
+    // A view that an earlier argument reads is still a view, and a clone of it is the way out.
+    let viewed = compile_probe_closed("${head}fn bad(mut r: Rng) -> u64 { seen(0, r, next(mut r)) }", ".bad")?
+    let kept = pd_reject(viewed.cfg, viewed.env, viewed.callees)?
+    assert kept.code is blood.Code.LiveView && !pd_has_tag(kept.args, "mut_arg")
+}
+
 test "own render_diag: ViewEscapes borrow_expr, LiveView Mut param tag, non-param CMIB, and exact pres_local" {
     let p_esc = compile_probe("namespace p; fn bad(move buf: str) -> view str { let a = buf.len; let v: view str = buf; v }", ".bad")?
     let d_esc = pd_reject(p_esc.cfg, p_esc.env, p_esc.callees)?

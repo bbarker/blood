@@ -116,6 +116,27 @@ priv fn diag_borrow(g: blood.cfg.Cfg, w: Why, holder: Option<u32>) -> Option<blo
     }
 }
 
+/// Whether `borrow` takes a call's `mut` argument and `site` lies in a later argument of the same
+/// call, as in `f(mut a, mut r, next(mut r))`: `r` is held from its own argument until `f` runs.
+/// Only a call in the block that takes the loan is sure; an argument that branches answers false.
+priv fn diag_argument_loan(g: blood.cfg.Cfg, site: blood.Site, borrow: blood.cfg.OpId) -> bool {
+    if blood.Ordinal.index(borrow) >= g.ops.rows.len() { return false }
+    let blood.cfg.Op.Read { site: taken, .. } = g.ops.rows[blood.Ordinal.index(borrow)] else { return false }
+    if g.use_site(taken).how != blood.cfg.Use.Mut { return false }
+    for block in g.blocks.rows {
+        let held = false
+        let reached = false
+        for op in block.ops {
+            if op == borrow { held = true; continue }
+            if !held { continue }
+            if g.ops.rows[blood.Ordinal.index(op)] is blood.cfg.Op.Call { args, .. }
+                && args.contains(blood.cfg.Arg.Site { site: taken }) { return reached }
+            if g.op_site(op) == site { reached = true }
+        }
+    }
+    false
+}
+
 priv fn diag_borrow_expr(g: blood.cfg.Cfg, op_g: blood.cfg.Cfg, from_closure: bool, mut args: Vec<blood.DiagArg>, borrow_op: Option<blood.cfg.OpId>, holder: Option<u32>) {
     if borrow_op is .Some(value) && op_g.op_span(value) is Option.Some {
         diag_origin(op_g, mut args, "borrow_expr", borrow_op)
@@ -178,7 +199,11 @@ priv fn render_diag_in(g: blood.cfg.Cfg, op_g: blood.cfg.Cfg, from_closure: bool
             diag_local(mut args, "param", diag_pres_local(g, param))
             diag_local(mut args, "view", pres_view)
             let holder = match view_holder { .Some(value) => Option.Some(value), .None => local }
-            diag_borrow_expr(g, op_g, from_closure, mut args, diag_borrow(op_g, d.why, holder), holder)
+            let borrow = diag_borrow(op_g, d.why, holder)
+            if view_holder is .None && lender is .None && borrow is .Some(op) && diag_argument_loan(op_g, d.site, op) {
+                diag_tag(mut args, "mut_arg", 1)
+            }
+            diag_borrow_expr(g, op_g, from_closure, mut args, borrow, holder)
         }
         blood.Code.CallAliases => if d.why is Why.CallLoan { arg_op, other_op } {
             diag_local(mut args, "lender", pres_lender)
