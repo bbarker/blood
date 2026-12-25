@@ -16,8 +16,8 @@ test "a counted length stores the same definitions as the written one" {
     let other = counted_stage("4")?
     assert counted.faults.len() == 0 && written.faults.len() == 0
     for name in ["app.NAMES", "app.count", "app.names"] {
-        let a = sv3_binding(counted.clone(), name)?
-        let b = sv3_binding(written.clone(), name)?
+        let a = sv3_binding(counted, name)?
+        let b = sv3_binding(written, name)?
         assert a.def == b.def && a.form == b.form
     }
     // The hashes do tell lengths apart: a wrong one is another definition.
