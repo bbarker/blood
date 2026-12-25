@@ -12,6 +12,21 @@ pub fn std.Option.filter<T>(move o: Option<T>, keep: |T| -> bool fails E) -> Opt
     }
 }
 
+/// Runs `f` on the value in `o`, lent as `mut`, and returns whether there was one, as
+/// [[std.Map.modify]] does: `slots[i].modify { held => held.x += 1.0 }`. The value is never cloned.
+/// A pattern binds a copy, so changing `held` in `if slots[i] is .Some(held)` would not change the
+/// slot. When `f` fails, `o` keeps the value as `f` left it.
+pub fn std.Option.modify<T: std.Storable>(mut o: Option<T>, f: |mut T| -> () fails E) -> bool fails E {
+    match o.take() {
+        .Some(value) => {
+            defer { o = .Some(move value) }
+            f(mut value)?
+            true
+        },
+        .None => false,
+    }
+}
+
 /// `f` on the value when there is one, otherwise `None`.
 @inline
 pub fn std.Option.map<T: ?Discard, U: ?Discard>(move o: Option<T>, f: |move T| -> U fails E) -> Option<U> fails E {

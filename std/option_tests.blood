@@ -335,6 +335,49 @@ priv fn option_take_zero_alloc(move a: Option<u64>, move b: Option<str>, move c:
     (na, nb, nc, emptied)
 }
 
+priv struct Held { x: u64, name: str, bag: Vec<u64> }
+@derive(Copy)
+priv struct Slipped { at: u64 }
+
+@budget(max_heap_allocs: 0)
+priv fn option_modify_zero_alloc(mut o: Option<Held>) -> bool { o.modify { held => held.x += 1 } }
+
+test "Option modify changes the held value in place and leaves None alone" {
+    let slots: Vec<Option<Held>> = [.Some(Held { x: 1, name: "a name that is longer than an inline one", bag: [1] }), .None]
+    assert slots[0].modify { held => held.x += 1; held.bag.push(2) }
+    assert !slots[1].modify { held => held.x += 1 }
+    assert slots[0] is .Some(held) && held.x == 2 && held.bag == [1, 2] && held.name.len() == 40
+    assert slots[1].is_none()
+
+    // A closure can also give the whole value away and put another in its place.
+    let word: Option<str> = .Some("old")
+    let before = ""
+    assert Option.modify(mut word, |mut w| { before = std.mem.replace(mut w, "new") })
+    assert before == "old" && word == .Some("new")
+
+    // The value moves out and back: nothing is cloned or allocated.
+    let one: Option<Held> = .Some(Held { x: 1, name: "a name that is longer than an inline one", bag: [1, 2, 3] })
+    assert option_modify_zero_alloc(mut one) && one is .Some(held) && held.x == 2
+}
+
+test "Option modify keeps the value when the closure fails" {
+    let o: Option<Held> = .Some(Held { x: 1, name: "a", bag: [] })
+    let failed = try {
+        let _ = o.modify(|mut held| { held.x = 5; fail Slipped { at: held.x } })?
+        0u64
+    } catch { Slipped { at } => at }
+    assert failed == 5 && o is .Some(held) && held.x == 5 && held.name == "a"
+
+    // What the closure had already changed stays, so the next call goes on from there.
+    let log: Option<Vec<str>> = .Some(["wake"])
+    let stopped = try {
+        let _ = log.modify(|mut words| { words.push("work"); fail Slipped { at: words.len() } })?
+        0u64
+    } catch { Slipped { at } => at }
+    assert stopped == 2 && log.modify { words => words.push("rest") }
+    assert log is .Some(words) && words == ["wake", "work", "rest"]
+}
+
 test "Option take leaves None and returns the prior value for Copy, owned str, and linear types" {
     // Copy: None and Some, plus repeat take.
     let n_u64: Option<u64> = .None
