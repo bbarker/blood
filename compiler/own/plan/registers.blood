@@ -480,6 +480,23 @@ priv fn plan_owns_reg(p: blood.cfg.Plan, reg: blood.cfg.TempId) -> bool {
     kind.storage is blood.cfg.TempStorage.Counted && !(kind.own is blood.cfg.TempOwn.Borrowed || kind.own is blood.cfg.TempOwn.Static)
 }
 
+/// Refuses a move out of a local that only lends its value (`Kept { name: r.name }` for a `for`
+/// element `r`), by the local's name. `plan_boundary_kinds` made each take that moves nothing a
+/// plain read, so one that is left empties a slot this body doesn't own: `write_read_op` emits it
+/// as `TakeSlot` or an `OwnershipOp.Take`, and `verify_bir_own` would refuse either
+/// (`BorrowedWrite`) without knowing whose slot it is.
+priv fn plan_refuse_lent_takes(g: blood.cfg.Cfg, p: blood.cfg.Plan) fails { blood.Unsupported } {
+    for op in g.ops.rows {
+        let blood.cfg.Op.Read { site } = op else { continue }
+        if !(blood.at(p.release, site) is blood.Release.Take) { continue }
+        let u = g.use_site(site)
+        let blood.cfg.Root.Local { local } = g.place_view(u.place).root else { continue }
+        let li = blood.Ordinal.index(local)
+        if li >= p.boundary.slot_own.len() || !(p.boundary.slot_own[li] is compiler.BirSlotOwn.LendingTemp) { continue }
+        fail own_ownership_gap(g.op_site(u.op), blood.PartialGap.LentTake, g.locals.rows[li].pres_local)
+    }
+}
+
 /// Slot kinds and lending. A lending local (`mode_lending_locals`) holding a view loan lends
 /// (`LendingTemp`, named by that loan, whose holder is the local's place) only when every register
 /// stored into it is borrowed or untracked and no `DropKind.ScopeEnd` marker survived on it

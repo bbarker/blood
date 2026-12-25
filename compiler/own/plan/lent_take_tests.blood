@@ -1,0 +1,63 @@
+/// A move out of a local that only borrows its value is refused by the plan, which names the local.
+/// The checker reads such a move as a copy, because a plan may make one.
+namespace blood.own;
+
+priv const LENT_STD: str = """
+struct Row { name: str, last: str, n: u64, tags: std.Vec<u64> }
+struct Kept { name: str }
+struct Look { text: view str }
+struct Num { n: u64 }
+struct Trip { waited: u64, stops: std.Vec<u64> }
+struct Car { trip: std.Option<Trip> }
+priv fn keep(move s: str) -> u64 { 1 }
+priv fn see(s: view str) -> u64 { std.text.len(s) }
+priv fn all(parts: [str]) -> u64 { 1 }
+"""
+
+/// What the plan and both verifiers say of `body`, a function `t` over the types above: "ok", or
+/// the refusal's text up to its advice. `locals` names the body's parameters and variables in order.
+priv fn lent_says(body: str, locals: Vec<str>) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported, blood.cfg.WriteGap, compiler.InvalidBir, blood.prove.OwnInvalid } {
+    try {
+        let _ = gate_s2_run("${LENT_STD}${body}", ".t")?
+        "ok"
+    } catch {
+        blood.Unsupported { feature: blood.Feature.Ownership, site, rule } if blood.partial_gap_reason(rule) is .Some(blood.PartialGap.LentTake) => {
+            let pres = blood.Presentation { name: "t", docs: "", locals: locals.clone(), slots: [] }
+            let text = blood.drive_core.unsupported_detail(blood.Unsupported { feature: .Ownership, site, rule }, .Some(pres))
+            text[0..text.find(" (")?].clone()
+        }
+        blood.prove.OwnInvalid { rule, .. } => "verifier ${blood.Name.name(rule)}"
+        _ => ?
+    }
+}
+
+test "a part moved out of a `for` element or a pattern's variable is refused by that local's name" {
+    let cases: Vec<(str, Vec<str>, str)> = [
+        ("fn t(rows: std.Vec<Row>) { for r in rows { let k = Kept { name: r.name } } }", ["rows", "r", "k"], "r"),
+        ("fn t(rows: std.Vec<Row>) { for r in rows { let v = (r.name, 1u64) } }", ["rows", "r", "v"], "r"),
+        ("fn t(rows: std.Vec<(str, str)>) { for r in rows { let v = (r.0, r.1) } }", ["rows", "r", "v"], "r"),
+        ("fn t(pairs: std.Vec<(str, str)>) { let n: u64 = 0; for one in pairs { for text in [one.0, one.1] { n += see(text) } } }", ["pairs", "n", "one", "text"], "one"),
+        ("fn t(rows: std.Vec<Row>) { for r in rows { let _ = all([r.name]) } }", ["rows", "r"], "r"),
+        ("fn t(rows: std.Vec<Row>) { for r in rows { let _ = keep(move r.name) } }", ["rows", "r"], "r"),
+        ("fn t(rows: std.Vec<Row>) { let v = [(r.name, r.n) for r in rows] }", ["rows", "v", "r"], "r"),
+        ("fn t(o: std.Option<Row>) { if o is .Some(r) { let k = Kept { name: r.name } } }", ["o", "r", "k"], "r"),
+        ("fn t(o: std.Option<Row>) { match o { .Some(r) => { let k = Kept { name: r.name } }, .None => () } }", ["o", "r", "k"], "r"),
+        ("fn t(mut c: Car) { if c.trip is .Some(trip) { c.trip = .Some(Trip { waited: trip.waited + 1, ..trip }) } }", ["c", "trip"], "trip"),
+    ]
+    for (body, locals, name) in cases {
+        assert "$body: ${lent_says(body, locals)?}" == "$body: `$name`: this only borrows its value"
+    }
+}
+
+test "a part that copies, or that comes out of a value the body owns, still moves" {
+    for body in [
+        "fn t(rows: std.Vec<Row>) { for r in rows { let k = Num { n: r.n } } }",
+        "fn t(rows: std.Vec<Row>) { for r in rows { let x = r.name; let _ = see(x) } }",
+        "fn t(rows: std.Vec<Row>) { for r in rows { let k = Look { text: r.name }; let _ = see(k.text) } }",
+        "fn t(rows: std.Vec<Look>) { for r in rows { let k = Look { text: r.text }; let _ = see(k.text) } }",
+        "fn t(pairs: std.Vec<(str, str)>) { let n: u64 = 0; for one in pairs { let a: view str = one.0; let b: view str = one.1; for text in [a, b] { n += see(text) } } }",
+        "fn t(move o: std.Option<Row>) { if o is .Some(r) { let k = Kept { name: r.name } } }",
+        "fn t(move o: std.Option<Row>) { match move o { .Some(r) => { let k = Kept { name: r.name } }, .None => () } }",
+        "fn t(rows: std.Vec<Row>) { let r = rows[0]; let k = Kept { name: r.name } }",
+    ] { assert "$body: ${lent_says(body, [])?}" == "$body: ok" }
+}
