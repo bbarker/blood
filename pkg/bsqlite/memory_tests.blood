@@ -24,7 +24,7 @@ layer MmNoFs: std.sys.Fs needs { MmCalls } {
     fn read(_path: str) -> Vec<u8> fails { std.sys.IoError } { fail mm_refuse() }
     fn read_into(_path: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail mm_refuse() }
     fn read_text(_path: str) -> str fails { std.sys.IoError, std.Malformed } { fail mm_refuse() }
-    fn write(_path: str, _bytes: Vec<u8>) fails { std.sys.IoError } { fail mm_refuse() }
+    fn write(_path: str, _bytes: [u8]) fails { std.sys.IoError } { fail mm_refuse() }
     fn list(_dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { fail mm_refuse() }
     fn stat(_path: str) -> std.sys.Stat fails { std.sys.IoError } { fail mm_refuse() }
     fn stat_fd(_fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { fail mm_refuse() }
@@ -53,7 +53,7 @@ layer MmNoFs: std.sys.Fs needs { MmCalls } {
     }
     fn open_mode_os(_path: std.path.OsPath, _how: std.sys.OpenHow, _mode: u32) -> std.os.Fd fails { std.sys.IoError } { fail mm_refuse() }
     fn read_into_os(_path: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail mm_refuse() }
-    fn write_os(_path: std.path.OsPath, _bytes: Vec<u8>) fails { std.sys.IoError } { fail mm_refuse() }
+    fn write_os(_path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } { fail mm_refuse() }
     fn stat_os(_path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail mm_refuse() }
     fn stat_follow_os(_path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail mm_refuse() }
     fn exists_os(_path: std.path.OsPath) -> bool fails { std.sys.IoError } { fail mm_refuse() }

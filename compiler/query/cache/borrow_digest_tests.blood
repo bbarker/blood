@@ -772,7 +772,7 @@ priv layer W14RelFs: std.sys.Fs needs { std.sys.Fs, W14RelRoot } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { std.sys.Fs.read(W14RelRoot.map(path))? }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into(W14RelRoot.map(path), mut into)? }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text(W14RelRoot.map(path))? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write(W14RelRoot.map(path), bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write(W14RelRoot.map(path), bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { std.sys.Fs.list(W14RelRoot.map(dir))? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat(W14RelRoot.map(path))? }
     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_fd(fd)? }
@@ -807,7 +807,7 @@ priv layer W14RelFs: std.sys.Fs needs { std.sys.Fs, W14RelRoot } {
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } {
         std.sys.Fs.read_into_os(w14_rel_os(path), mut into)?
     }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         std.sys.Fs.write_os(w14_rel_os(path), bytes)?
     }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {

@@ -399,7 +399,7 @@ test "digest_source_with reuses one buffer cleanly across empty, small and multi
         let w3: str = std.enc.hex_32(digest_bytes(Alg.Sha256, v3.view_of()))
         let w4_sha: str = std.enc.hex_32(digest_bytes(Alg.Sha256, v4.view_of()))
         let w4_b3: str = std.enc.hex_32(digest_bytes(Alg.Blake3, v4.view_of()))
-        std.sys.Fs.write(p0, Vec.new())?
+        std.sys.Fs.write(p0, [])?
         std.sys.Fs.write(p1, v1)?
         std.sys.Fs.write(p2, v2)?
         std.sys.Fs.write(p3, v3)?

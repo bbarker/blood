@@ -765,7 +765,7 @@ priv layer EltSeedFs(move state: std.sync.Shared<std.sync.Mutex<Vec<str>>>): std
         std.sync.Shared.with_mutex<Vec<str>, ()>(state, { mut entries: Vec<str> => entries.push("seed:$leaf") })
         (77i32, 99u64)
     }
-    fn write(path: str, bytes: std.Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         std.sync.Shared.with_mutex<Vec<str>, ()>(state, { mut entries: Vec<str> => entries.push("write:${path}") })
         if path.ends_with(".0.ll") { fail std.sys.io(std.sys.IoKind.Denied, path) }
         std.sys.Fs.write(path, bytes)?

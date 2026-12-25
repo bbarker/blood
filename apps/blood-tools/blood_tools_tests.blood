@@ -1908,7 +1908,7 @@ layer BtFaultFs: std.sys.Fs needs { std.sys.Fs, BtFaultCtrl } {
         BtFaultCtrl.on_read_text()
         std.sys.Fs.read_text(path)?
     }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { std.sys.Fs.list(dir)? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } {
         BtFaultCtrl.on_stat()
@@ -2010,7 +2010,7 @@ layer BtFaultFs: std.sys.Fs needs { std.sys.Fs, BtFaultCtrl } {
         move fd
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into_os(path, mut into)? }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
         let tmp_s: str = path.display_safe()
         BtFaultCtrl.on_staged_stat_os(tmp_s)

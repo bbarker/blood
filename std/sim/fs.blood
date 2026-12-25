@@ -944,7 +944,7 @@ pub fn std.sim.mem_tree_open(
     };
     if !is_dir && need_dir { fail std.sys.io(std.sys.IoKind.NotDir, path) };
     if !existed && !is_dir {
-        std.sim.mem_tree_write(mut tree, p, Vec.new())?
+        std.sim.mem_tree_write(mut tree, p, [])?
     };
     let id: u64 = std.sim.mem_tree_bind(mut ino, mut next_id, p);
     fds.push(.Some(std.sim.SimFd { path: p.clone(), id, dir: is_dir, pos: 0, how, lock: std.sim.SimLock.Free }));
@@ -2649,7 +2649,7 @@ pub layer std.sys.SimFs: std.sys.Fs needs { std.sim.Disk } {
         let b: Vec<u8> = simfs_bytes(std.sim.Disk.run(std.sim.SimOp.Read { path: path.clone() })?)?;
         std.bytes.to_str(b.items.slice_u8(0, b.len()))?.clone()
     }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { let _ = std.sim.Disk.run(std.sim.SimOp.Write { path: path.clone(), bytes: bytes.clone() })?; }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { let _ = std.sim.Disk.run(std.sim.SimOp.Write { path: path.clone(), bytes: bytes.to_vec() })?; }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } {
         match std.sim.Disk.run(std.sim.SimOp.List { path: dir.clone() })? { std.sim.SimOut.Entries { entries } => entries, _ => fail simfs_odd() }
     }
@@ -2713,9 +2713,9 @@ pub layer std.sys.SimFs: std.sys.Fs needs { std.sim.Disk } {
         let b: Vec<u8> = try { simfs_bytes(std.sim.Disk.run(std.sim.SimOp.Read { path: k })?)? } catch { e => fail e.with_path(path.display_safe()) };
         into.push_bytes(b.view_of());
     }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         let k: str = std.sys.os_path_vkey(path)?;
-        try { let _ = std.sim.Disk.run(std.sim.SimOp.Write { path: k, bytes: bytes.clone() })?; } catch { e => fail e.with_path(path.display_safe()) }
+        try { let _ = std.sim.Disk.run(std.sim.SimOp.Write { path: k, bytes: bytes.to_vec() })?; } catch { e => fail e.with_path(path.display_safe()) }
     }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
         let k: str = std.sys.os_path_vkey(path)?;
@@ -3400,7 +3400,7 @@ pub fn std.sim.mem_tree_text(bytes: Vec<u8>) -> str fails { std.Malformed } {
 }
 
 /// `std.sys.Fs.write` over `fs`: a new file, or a directory refuses with `IsDir`.
-pub fn std.sim.mem_tree_write(mut fs: std.sim.MemTree, path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+pub fn std.sim.mem_tree_write(mut fs: std.sim.MemTree, path: str, bytes: [u8]) fails { std.sys.IoError } {
     let p: str = std.sim.mem_tree_walk(fs, path, true)?;
     if fs.dirs.contains(p) {
         fail std.sys.io(std.sys.IoKind.IsDir, path)
@@ -3410,7 +3410,7 @@ pub fn std.sim.mem_tree_write(mut fs: std.sim.MemTree, path: str, bytes: Vec<u8>
     };
     std.sim.mem_tree_require_parent(fs, path, p)?;
     let _ = fs.links.shift_remove(p);
-    fs.files.insert(p, bytes.clone());
+    fs.files.insert(p, bytes.to_vec());
 }
 
 /// `std.sys.Fs.list` over `fs`: the direct children of `dir` (following symbolic links).

@@ -21,7 +21,7 @@ priv layer DenyAllFs: std.sys.Fs, DirProbe {
     fn read(_path: str) -> Vec<u8> fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn read_into(_path: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn read_text(_path: str) -> str fails { std.sys.IoError, std.Malformed } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
-    fn write(_path: str, _bytes: Vec<u8>) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
+    fn write(_path: str, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn list(_dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn stat(_path: str) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn stat_fd(_fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
@@ -53,7 +53,7 @@ priv layer DenyAllFs: std.sys.Fs, DirProbe {
     }
     fn open_mode_os(_path: std.path.OsPath, _how: std.sys.OpenHow, _mode: u32) -> std.os.Fd fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn read_into_os(_path: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
-    fn write_os(_path: std.path.OsPath, _bytes: Vec<u8>) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
+    fn write_os(_path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn stat_os(_path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn stat_follow_os(_path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }
     fn exists_os(_path: std.path.OsPath) -> bool fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, "deny") }

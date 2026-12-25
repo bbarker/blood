@@ -608,9 +608,9 @@ priv fn read_code(path: str, mut into: std.bytes.Bytes) -> i32 needs { std.os.Li
 /// Replaces the file at `path` with `bytes` through `std.os.save_atomic`, durable once it
 /// returns: `0`, or the `errno` it failed with; a failure leaves `path` as it was and no temp
 /// file behind.
-priv fn write_atomic(path: str, bytes: Vec<u8>) -> i32 needs { std.os.Libc } {
+priv fn write_atomic(path: str, bytes: [u8]) -> i32 needs { std.os.Libc } {
     try {
-        std.os.save_atomic(path, bytes.view_of())?
+        std.os.save_atomic(path, bytes)?
         0
     } catch {
         std.os.Errno { code } => code,

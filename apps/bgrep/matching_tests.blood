@@ -1111,7 +1111,7 @@ pub layer WalkSpyFs(): std.sys.Fs {
     fn read_link(path: str) -> str fails { std.sys.IoError } { if path == "@counts" { spy_fmt(c) } else { std.r#test.MemFs.read_link(fs, path)? } }
     fn read(_p: str) -> Vec<u8> fails { std.sys.IoError } { fail spy_bad() }
     fn read_into(_p: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail spy_bad() }
-    fn write(_p: str, _b: Vec<u8>) fails { std.sys.IoError } { fail spy_bad() }
+    fn write(_p: str, _b: [u8]) fails { std.sys.IoError } { fail spy_bad() }
     fn stat_fd(_fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { fail spy_bad() }
     fn remove(_p: str) fails { std.sys.IoError } { fail spy_bad() }
     fn rename(_f: str, _t: str) fails { std.sys.IoError } { fail spy_bad() }
@@ -1132,7 +1132,7 @@ pub layer WalkSpyFs(): std.sys.Fs {
     fn temp_seed(_leaf: str) -> (i32, u64) { (0, 0u64) }
     fn open_mode_os(_p: std.path.OsPath, _h: std.sys.OpenHow, _m: u32) -> std.os.Fd fails { std.sys.IoError } { fail spy_bad() }
     fn read_into_os(_p: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail spy_bad() }
-    fn write_os(_p: std.path.OsPath, _b: Vec<u8>) fails { std.sys.IoError } { fail spy_bad() }
+    fn write_os(_p: std.path.OsPath, _b: [u8]) fails { std.sys.IoError } { fail spy_bad() }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { spy_inc(c, 1); std.r#test.MemFs.stat(fs, std.sys.os_path_vkey(path)?)? }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { spy_inc(c, 1); std.r#test.MemFs.stat(fs, std.r#test.MemFs.resolve(fs, std.sys.os_path_vkey(path)?)?)? }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { spy_inc(c, 2); std.r#test.MemFs.exists(fs, std.sys.os_path_vkey(path)?)? }

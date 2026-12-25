@@ -291,7 +291,7 @@ priv layer AtomicFaultFs: std.sys.Fs needs { AtomicFaultCtrl } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read(path)? } }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read_into(path, mut into)? } }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { provide { std.sys.SystemFs } { std.sys.Fs.read_text(path)? } }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write(path, bytes)? } }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write(path, bytes)? } }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.list(dir)? } }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.stat(path)? } }
     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.stat_fd(fd)? } }
@@ -348,7 +348,7 @@ priv layer AtomicFaultFs: std.sys.Fs needs { AtomicFaultCtrl } {
         provide { std.sys.SystemFs } { std.sys.Fs.open_mode_os(path, how, mode)? }
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read_into_os(path, mut into)? } }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write_os(path, bytes)? } }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write_os(path, bytes)? } }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.stat_os(path)? } }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.stat_follow_os(path)? } }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.exists_os(path)? } }
@@ -375,6 +375,7 @@ test "Fs.write_atomic creates, overwrites, writes empty, handles long UTF-8 name
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir: str = std.os.temp_dir("/tmp", "b2_fs_wa")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
+        std.test.verify_write_contract(dir)?
         std.test.verify_write_atomic_contract(dir.clone())?
 
         let p: str = std.path.join(dir, "cfg.bin")
@@ -1039,7 +1040,7 @@ priv layer EpochZeroHostFs: std.sys.Fs {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read(path)? } }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read_into(path, mut into)? } }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { provide { std.sys.SystemFs } { std.sys.Fs.read_text(path)? } }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write(path, bytes)? } }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write(path, bytes)? } }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.list(dir)? } }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } {
         let st: std.sys.Stat = provide { std.sys.SystemFs } { std.sys.Fs.stat(path)? }
@@ -1068,7 +1069,7 @@ priv layer EpochZeroHostFs: std.sys.Fs {
     fn close(move fd: std.os.Fd) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.close(move fd)? } }
     fn open_mode_os(path: std.path.OsPath, how: std.sys.OpenHow, mode: u32) -> std.os.Fd fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.open_mode_os(path, how, mode)? } }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.read_into_os(path, mut into)? } }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write_os(path, bytes)? } }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SystemFs } { std.sys.Fs.write_os(path, bytes)? } }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
         let st: std.sys.Stat = provide { std.sys.SystemFs } { std.sys.Fs.stat_os(path)? }
         std.sys.Stat { kind: st.kind, len: st.len, modified: std.time.Timestamp { ns: 0 }, inode: 0u64 }
@@ -3327,7 +3328,7 @@ priv layer GrowingReadFs: std.sys.Fs needs { GrowingReadCtrl } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { fail growing_fs_unsupported(path) }
     fn read_into(path: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail growing_fs_unsupported(path) }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { fail growing_fs_unsupported(path) }
-    fn write(path: str, _bytes: Vec<u8>) fails { std.sys.IoError } { fail growing_fs_unsupported(path) }
+    fn write(path: str, _bytes: [u8]) fails { std.sys.IoError } { fail growing_fs_unsupported(path) }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { fail growing_fs_unsupported(dir) }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { fail growing_fs_unsupported(path) }
     fn stat_fd(_fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } {
@@ -3387,7 +3388,7 @@ priv layer GrowingReadFs: std.sys.Fs needs { GrowingReadCtrl } {
     }
     fn open_mode_os(path: std.path.OsPath, _how: std.sys.OpenHow, _mode: u32) -> std.os.Fd fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
     fn read_into_os(path: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
-    fn write_os(path: std.path.OsPath, _bytes: Vec<u8>) fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
+    fn write_os(path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail growing_fs_unsupported(path.display_safe()) }
     fn exists_os(_path: std.path.OsPath) -> bool fails { std.sys.IoError } { false }

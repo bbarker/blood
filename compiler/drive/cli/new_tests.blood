@@ -374,7 +374,7 @@ priv layer NewDanglingLinkFs: std.sys.Fs {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.clone() } }
     fn read_into(path: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.clone() } }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.clone() } }
-    fn write(path: str, _bytes: Vec<u8>) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: path.clone() } }
+    fn write(path: str, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: path.clone() } }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: dir.clone() } }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.clone() } }
     fn stat_fd(_fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: "" } }
@@ -400,7 +400,7 @@ priv layer NewDanglingLinkFs: std.sys.Fs {
     fn close(move fd: std.os.Fd) fails { std.sys.IoError } { provide { std.os.Libc } { std.os.close_quiet(move fd) } }
     fn open_mode_os(path: std.path.OsPath, _how: std.sys.OpenHow, _mode: u32) -> std.os.Fd fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: path.display_safe() } }
     fn read_into_os(path: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.display_safe() } }
-    fn write_os(path: std.path.OsPath, _bytes: Vec<u8>) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: path.display_safe() } }
+    fn write_os(path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.Denied, path: path.display_safe() } }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.display_safe() } }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { fail std.sys.IoError { kind: std.sys.IoKind.NotFound, path: path.display_safe() } }
     fn exists_os(_path: std.path.OsPath) -> bool fails { std.sys.IoError } { true }
