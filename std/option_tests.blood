@@ -367,6 +367,15 @@ test "Option modify keeps the value when the closure fails" {
         0u64
     } catch { Slipped { at } => at }
     assert failed == 5 && o is .Some(held) && held.x == 5 && held.name == "a"
+
+    // What the closure had already changed stays, so the next call goes on from there.
+    let log: Option<Vec<str>> = .Some(["wake"])
+    let stopped = try {
+        let _ = log.modify(|mut words| { words.push("work"); fail Slipped { at: words.len() } })?
+        0u64
+    } catch { Slipped { at } => at }
+    assert stopped == 2 && log.modify { words => words.push("rest") }
+    assert log is .Some(words) && words == ["wake", "work", "rest"]
 }
 
 test "Option take leaves None and returns the prior value for Copy, owned str, and linear types" {
