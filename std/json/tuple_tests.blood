@@ -1,0 +1,83 @@
+/// Tests for `impl std.Json` on 2-, 3- and 4-tuples in `std/json.blood`: exact text, exact length,
+/// one decoder per position, nesting inside `Vec`, `Option` and derived structs, and `MAX_DEPTH`.
+namespace std.json.tuple_tests;
+
+@derive(std.Json, std.Eq, std.Show)
+priv struct Row {
+    priv cells: (str, i64),
+    priv spans: Vec<(u64, u64)>,
+    priv last: Option<(u64, bool, str)>,
+}
+
+priv fn reads<T: std.Json>(text: str) -> bool {
+    try { let _: T = std.json.decode<T>(text)?; true } catch { std.json.Bad { .. } => false }
+}
+
+priv fn refusal<T: std.Json>(text: str) -> (u64, str, std.json.Token) {
+    try { let _: T = std.json.decode<T>(text)?; (0, "accepted", .End) } catch { e => (e.at, e.expected.clone(), e.found) }
+}
+
+test "tuples are arrays of their parts, in order" {
+    assert std.json.encode((1u64, "a")) == "[1,\"a\"]"
+    assert std.json.encode((1u64, true, "a\"b")) == "[1,true,\"a\\\"b\"]"
+    assert std.json.encode((1u64, -2i64, 0.5f64, "d")) == "[1,-2,0.5,\"d\"]"
+    assert std.json.decode<(u64, str)>("[1,\"a\"]")? == (1, "a")
+    assert std.json.decode<(u64, bool, str)>(" [ 1 , true , \"a\\\"b\" ] ")? == (1, true, "a\"b")
+    assert std.json.decode<(u64, i64, f64, str)>("[1,-2,0.5,\"d\"]")? == (1, -2, 0.5, "d")
+}
+
+test "each position has its own type, and the length is exact" {
+    // (text, reads as (str, str), reads as (str, i64))
+    for (text, texts, mixed) in [
+        ("[\"a\",\"b\"]", true, false),
+        ("[\"a\",1]", false, true),
+        ("[1,\"a\"]", false, false),
+        ("[\"a\"]", false, false),
+        ("[\"a\",\"b\",\"c\"]", false, false),
+        ("[\"a\",1,2]", false, false),
+        ("[]", false, false),
+        ("[\"a\",]", false, false),
+        ("[,\"a\"]", false, false),
+        ("[\"a\" \"b\"]", false, false),
+        ("[\"a\",\"b\"", false, false),
+        ("{\"0\":\"a\",\"1\":\"b\"}", false, false),
+        ("null", false, false),
+        ("\"a\"", false, false),
+    ] {
+        assert reads<(str, str)>(text) == texts
+        assert reads<(str, i64)>(text) == mixed
+    }
+    assert !reads<(u64, u64, u64)>("[1,2]") && reads<(u64, u64, u64)>("[1,2,3]") && !reads<(u64, u64, u64)>("[1,2,3,4]")
+    assert !reads<(u64, u64, u64, u64)>("[1,2,3]") && reads<(u64, u64, u64, u64)>("[1,2,3,4]") && !reads<(u64, u64, u64, u64)>("[1,2,3,4,5]")
+}
+
+test "a refusal says where the array stops fitting" {
+    assert refusal<(u64, u64)>("7") == (0, "a list", .Number)
+    assert refusal<(u64, u64)>("[1]") == (2, "`,`", .CloseList)
+    assert refusal<(u64, u64)>("[1,2,3]") == (4, "`]`", .Comma)
+    assert refusal<(u64, str)>("[1,2]") == (3, "str", .Number)
+    assert refusal<(u64, u64)>("[1,2") == (4, "`]`", .End)
+}
+
+test "tuples work inside lists, options and derived structs" {
+    let row = Row { cells: ("a", -1), spans: [(1, 2), (3, 4)], last: .Some((5, true, "z")) }
+    let text = std.json.encode(row)
+    assert text == "{\"cells\":[\"a\",-1],\"spans\":[[1,2],[3,4]],\"last\":[5,true,\"z\"]}"
+    assert std.json.decode<Row>(text)? == row
+    assert std.json.decode<Row>("{\"cells\":[\"a\",-1],\"spans\":[]}")? == Row { cells: ("a", -1), spans: [], last: .None }
+    let bad = try { let _ = std.json.decode<Row>("{\"cells\":[\"a\",-1],\"spans\":[[1,2],[3]]}")?; Option<str>.None } catch { e => e.field.clone() }
+    assert bad == .Some("spans")
+    assert !reads<Row>("{\"spans\":[]}")
+}
+
+test "a tuple counts as one level of nesting" {
+    let deep = std.json.MAX_DEPTH - 1
+    let open = "[".repeat(deep)
+    let close = "]".repeat(deep)
+    let bytes = "$open[1,2]$close"
+    let at = deep
+    assert std.Json.from_json_at<(u64, u64)>(bytes, mut at, deep)? == (1, 2) && at == deep + 5
+    at = deep
+    let over = try { let _ = std.Json.from_json_at<(u64, u64)>(bytes, mut at, deep + 1)?; false } catch { e => e.found is .OpenList }
+    assert over
+}
