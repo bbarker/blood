@@ -116,8 +116,17 @@ priv fn diag_borrow(g: blood.cfg.Cfg, w: Why, holder: Option<u32>) -> Option<blo
     }
 }
 
+/// Whether `arg` is the `mut` argument that `borrow` takes with use `taken`, or a slice of it.
+priv fn diag_argument_of(g: blood.cfg.Cfg, arg: blood.cfg.Arg, borrow: blood.cfg.OpId, taken: blood.cfg.UseId) -> bool {
+    let blood.cfg.Arg.Site { site } = arg else { return false }
+    if site == taken { return true }
+    let u = g.use_site(site)
+    u.how == blood.cfg.Use.Mut && g.op_span(borrow) is .Some(expr) && g.op_span(u.op) == .Some(expr)
+}
+
 /// Whether `borrow` takes a call's `mut` argument and `site` lies in a later argument of the same
 /// call, as in `f(mut a, mut r, next(mut r))`: `r` is held from its own argument until `f` runs.
+/// A buffer or an array lent as a slice reaches the call as another read of the same expression.
 /// Only a call in the block that takes the loan is sure; an argument that branches answers false.
 priv fn diag_argument_loan(g: blood.cfg.Cfg, site: blood.Site, borrow: blood.cfg.OpId) -> bool {
     if blood.Ordinal.index(borrow) >= g.ops.rows.len() { return false }
@@ -129,8 +138,7 @@ priv fn diag_argument_loan(g: blood.cfg.Cfg, site: blood.Site, borrow: blood.cfg
         for op in block.ops {
             if op == borrow { held = true; continue }
             if !held { continue }
-            if g.ops.rows[blood.Ordinal.index(op)] is blood.cfg.Op.Call { args, .. }
-                && args.contains(blood.cfg.Arg.Site { site: taken }) { return reached }
+            if g.ops.rows[blood.Ordinal.index(op)] is blood.cfg.Op.Call { args, .. } && args.any({ arg => diag_argument_of(g, arg, borrow, taken) }) { return reached }
             if g.op_site(op) == site { reached = true }
         }
     }

@@ -555,6 +555,13 @@ test "own live_view: a later argument that uses an earlier mut argument says so"
     let first = compile_probe_closed("${head}fn good(mut l: Level, mut r: Rng) { let n = 3 + next(mut r); patch(mut l, mut r, n) }", ".good")?
     assert first.verdict == "accepted"
 
+    // The same when the argument is lent as a slice: `fill(mut b, b.len())`.
+    for body in ["fn bad() { let b: [u8; 2] = [0u8, 0u8]; fill(mut b, size(b)) }", "fn bad(mut b: std.Vec<u8>) { fill(mut b, size(b)) }"] {
+        let sliced = compile_probe_closed("${head}fn fill(mut b: [u8], n: u64) { let _ = n }\nfn size(b: [u8]) -> u64 { b.len }\n$body", ".bad")?
+        let lent = pd_reject(sliced.cfg, sliced.env, sliced.callees)?
+        assert lent.code is blood.Code.LiveView && pd_has_tag(lent.args, "mut_arg")
+    }
+
     // A view that an earlier argument reads is still a view, and a clone of it is the way out.
     let viewed = compile_probe_closed("${head}fn bad(mut r: Rng) -> u64 { seen(0, r, next(mut r)) }", ".bad")?
     let kept = pd_reject(viewed.cfg, viewed.env, viewed.callees)?
