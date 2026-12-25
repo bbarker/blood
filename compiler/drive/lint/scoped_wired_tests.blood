@@ -106,12 +106,12 @@ test "K2 two-phase wired lint settles locally without checking unrelated package
         b2b_put(root, "std/package.blood", "Package { name: \"std\", trust: .Std }\n")
         b2b_put(root, "std/lib.blood", "namespace std;\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\" }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn helper(x: u64) -> u64 { x.clone() }\npub fn main() -> u64 { helper(1u64) + peer_helper() }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn helper(x: u64) -> u64 { x.clone() }\npub fn main() -> u8 { if helper(1u64) + peer_helper() == 0u64 { 0u8 } else { 1u8 } }\n")
         b2b_put(root, "apps/app/peer.blood", "namespace app;\npub fn peer_helper() -> u64 { 2u64 }\n")
         b2b_put(root, "apps/app/app_tests.blood", "namespace app;\ntest \"uses helper\" { let _ = helper(3u64) }\npub fn broken_test_helper() -> u64 { \"nope\" }\n")
         // Unrelated package has a type error; Phase 1 must settle without checking it.
         b2b_put(root, "apps/other/package.blood", "Package { name: \"other\", src: \".\", entry: \"other.main\" }\n")
-        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u64 { 0u64 }\npub fn broken_other() -> u64 { \"nope\" }\n")
+        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u8 { 0u8 }\npub fn broken_other() -> u64 { \"nope\" }\n")
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 61 }, "")?
         // 1. Preparation settles locally (`paths == Some({apps/app/main.blood})`) with 2 verdict
         //    roots (`helper` and `main` `.Access`) and 5 total scope products (`helper` and `main`
@@ -124,11 +124,11 @@ test "K2 two-phase wired lint settles locally without checking unrelated package
         assert out.code == 1u8 && out.text.contains("redundant_self_copy") && !out.text.contains("broken_other") && !out.text.contains("broken_test_helper") && !out.text.contains("unwired_export")
         assert lc_count(db.clone()) == 0u64
         // 3. When `main.blood` itself is clean, lint exits 0 with 0 findings.
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn helper(x: u64) -> u64 { x }\npub fn main() -> u64 { helper(1u64) + peer_helper() }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn helper(x: u64) -> u64 { x }\npub fn main() -> u8 { if helper(1u64) + peer_helper() == 0u64 { 0u8 } else { 1u8 } }\n")
         let clean_out = b2b_lint(root.clone(), b2b_inv(db.clone(), Command.Lint { targets: ["apps/app/main.blood"], fix: Option<Apply>.None }), id.clone())
         assert clean_out.code == 0u8 && clean_out.text.contains("0 lint findings")
         // 4. A compile error inside `main.blood` returns directly from Phase 1 without checking `other`.
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u64 { \"bad_app\" }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u8 { \"bad_app\" }\n")
         let err_out = b2b_lint(root, b2b_inv(db, Command.Lint { targets: ["apps/app/main.blood"], fix: Option<Apply>.None }), id)
         assert err_out.code != 0u8 && !err_out.text.contains("broken_other")
     }
@@ -145,13 +145,13 @@ test "K2 two-phase wired lint falls back for cross-package callers, local test-o
         b2b_put(root, "std/package.blood", "Package { name: \"std\", trust: .Std }\n")
         b2b_put(root, "std/lib.blood", "namespace std;\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\" }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(root, "apps/app/cross_live.blood", "namespace app;\npub fn cross_caller_target() -> u64 { 1u64 }\n")
         b2b_put(root, "apps/app/cross_orphan.blood", "namespace app;\npub fn cross_test_orphan() -> u64 { 2u64 }\n")
         b2b_put(root, "apps/app/local_orphan.blood", "namespace app;\npub fn local_orphan() -> u64 { 3u64 }\npub fn totally_unreached() -> u64 { 4u64 }\n")
         b2b_put(root, "apps/app/app_tests.blood", "namespace app;\ntest \"local\" { let _ = local_orphan() }\n")
         b2b_put(root, "apps/other/package.blood", "Package { name: \"other\", src: \".\", entry: \"other.main\", deps: [Dep { name: \"app\" }] }\n")
-        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u64 { app.cross_caller_target() }\n")
+        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u8 { if app.cross_caller_target() == 0u64 { 0u8 } else { 1u8 } }\n")
         b2b_put(root, "apps/other/other_tests.blood", "namespace other;\ntest \"cross\" { let _ = app.cross_caller_target(); let _ = app.cross_test_orphan() }\n")
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 62 }, "")?
         // 1. Cross-package production caller: Phase 1 cannot settle -> Phase 2 sees `other.main` calls it -> 0 findings, no fallback retry hook.
@@ -191,7 +191,7 @@ test "K2 two-phase wired lint does not falsely promote impls for omitted foreign
         b2b_put(root, "pkg/other/package.blood", "Package { name: \"other\", src: \".\" }\n")
         b2b_put(root, "pkg/other/other.blood", "namespace other;\npub struct ForeignDead { n: u64 }\npub struct SameName { n: u64 }\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\", deps: [Dep { name: \"other\" }] }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub trait LocalTrait { fn run(x: Self) -> u64; }\npub trait SameName { fn hit(x: Self) -> u64; }\npub struct LiveLocal { n: u64 }\nimpl SameName for LiveLocal { fn hit(x: LiveLocal) -> u64 { x.n } }\nimpl LocalTrait for other.ForeignDead { fn run(x: other.ForeignDead) -> u64 { foreign_impl_orphan() + x.n } }\nimpl SameName for other.SameName { fn hit(x: other.SameName) -> u64 { shadowed_impl_orphan() + x.n } }\npub fn main() -> u64 { SameName.hit(LiveLocal { n: 1u64 }) }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub trait LocalTrait { fn run(x: Self) -> u64; }\npub trait SameName { fn hit(x: Self) -> u64; }\npub struct LiveLocal { n: u64 }\nimpl SameName for LiveLocal { fn hit(x: LiveLocal) -> u64 { x.n } }\nimpl LocalTrait for other.ForeignDead { fn run(x: other.ForeignDead) -> u64 { foreign_impl_orphan() + x.n } }\nimpl SameName for other.SameName { fn hit(x: other.SameName) -> u64 { shadowed_impl_orphan() + x.n } }\npub fn main() -> u8 { if SameName.hit(LiveLocal { n: 1u64 }) == 0u64 { 0u8 } else { 1u8 } }\n")
         b2b_put(root, "apps/app/orphans.blood", "namespace app;\npub fn foreign_impl_orphan() -> u64 { 10u64 }\npub fn shadowed_impl_orphan() -> u64 { 20u64 }\n")
         b2b_put(root, "apps/app/app_tests.blood", "namespace app;\ntest \"uses dead foreign impls\" {\n    let _ = LocalTrait.run(other.ForeignDead { n: 1u64 })\n    let _ = SameName.hit(other.SameName { n: 2u64 })\n}\n")
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 63 }, "")?
@@ -211,7 +211,7 @@ test "K2 two-phase wired lint reads sibling paths via decls when sites only load
         defer { std.os.remove_all(dir) ?? () }
         let root = "$dir/ws"
         let db = "$dir/db"
-        let main_src = "namespace app;\npub fn main() -> u64 { peer_helper() }\n"
+        let main_src = "namespace app;\npub fn main() -> u8 { if peer_helper() == 0u64 { 0u8 } else { 1u8 } }\n"
         let peer_src = "namespace app;\npub fn peer_helper() -> u64 { 2u64 }\n"
         b2b_put(root, "workspace.blood", "Workspace { members: [\"std\", \"apps/app\", \"pkg/other\"] }\n")
         b2b_put(root, "std/package.blood", "Package { name: \"std\", trust: .Std }\n")
@@ -251,7 +251,7 @@ test "K2 two-phase wired lint reads sibling paths via decls when sites only load
         let sdb = "$dir/single-db"
         b2b_put(sroot, "workspace.blood", "Workspace { members: [\"apps/only\"] }\n")
         b2b_put(sroot, "apps/only/package.blood", "Package { name: \"only\", src: \".\", entry: \"only.main\" }\n")
-        b2b_put(sroot, "apps/only/main.blood", "namespace only;\npub fn helper() -> u64 { 1u64 }\npub fn main() -> u64 { helper() }\n")
+        b2b_put(sroot, "apps/only/main.blood", "namespace only;\npub fn helper() -> u64 { 1u64 }\npub fn main() -> u8 { if helper() == 0u64 { 0u8 } else { 1u8 } }\n")
         let (sclean, spaths, sexact, _, _) = lsw_prep_paths(sroot.clone(), sdb.clone(), ["apps/only/main.blood"], id.clone())?
         assert sclean && !sexact && spaths is Option.None
         let sout = b2b_lint(sroot, b2b_inv(sdb, Command.Lint { targets: ["apps/only/main.blood"], fix: Option<Apply>.None }), id)
@@ -270,9 +270,9 @@ test "K2 two-phase wired lint reuses Phase-1 checks instead of re-checking on Ph
         b2b_put(root, "std/package.blood", "Package { name: \"std\", trust: .Std }\n")
         b2b_put(root, "std/lib.blood", "namespace std;\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\" }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u64 { p1_live() }\npub fn p1_live() -> u64 { 1u64 }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub fn main() -> u8 { if p1_live() == 0u64 { 0u8 } else { 1u8 } }\npub fn p1_live() -> u64 { 1u64 }\n")
         b2b_put(root, "apps/app/orphan.blood", "namespace app;\npub fn orphan_fn() -> u64 { 2u64 }\n")
-        let other_src = "namespace other;\npub fn main() -> u64 { app.orphan_fn() }\n"
+        let other_src = "namespace other;\npub fn main() -> u8 { if app.orphan_fn() == 0u64 { 0u8 } else { 1u8 } }\n"
         b2b_put(root, "apps/other/package.blood", "Package { name: \"other\", src: \".\", entry: \"other.main\", deps: [Dep { name: \"app\" }] }\n")
         b2b_put(root, "apps/other/main.blood", other_src.clone())
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 65 }, "")?
@@ -355,7 +355,7 @@ test "K2 two-phase wired lint scopes Phase 2 to transitive reverse deps, closes 
         b2b_put(root, "pkg/lib/package.blood", "Package { name: \"lib\", src: \".\" }\n")
         b2b_put(root, "pkg/lib/lib.blood", "namespace lib;\npub struct Unused { n: u64 }\npub struct Live { n: u64 }\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\", deps: [Dep { name: \"lib\" }] }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub trait Tr { fn go(x: Self) -> u64; }\npub fn helper() -> u64 { 1u64 }\nimpl Tr for lib.Unused { fn go(x: lib.Unused) -> u64 { helper() + x.n } }\nimpl Tr for lib.Live { fn go(x: lib.Live) -> u64 { via_live() + x.n } }\npub fn main() -> u64 { helper() }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub trait Tr { fn go(x: Self) -> u64; }\npub fn helper() -> u64 { 1u64 }\nimpl Tr for lib.Unused { fn go(x: lib.Unused) -> u64 { helper() + x.n } }\nimpl Tr for lib.Live { fn go(x: lib.Live) -> u64 { via_live() + x.n } }\npub fn main() -> u8 { if helper() == 0u64 { 0u8 } else { 1u8 } }\n")
         b2b_put(root, "apps/app/trans_live.blood", "namespace app;\npub fn trans_live() -> u64 { 10u64 }\n")
         b2b_put(root, "apps/app/trans_orphan.blood", "namespace app;\npub fn trans_orphan() -> u64 { 20u64 }\n")
         b2b_put(root, "apps/app/sneaky.blood", "namespace app;\npub fn sneaky_target() -> u64 { 30u64 }\n")
@@ -364,14 +364,14 @@ test "K2 two-phase wired lint scopes Phase 2 to transitive reverse deps, closes 
         b2b_put(root, "pkg/mid/package.blood", "Package { name: \"mid\", src: \".\", deps: [Dep { name: \"app\" }] }\n")
         b2b_put(root, "pkg/mid/mid.blood", "namespace mid;\npub fn fwd() -> u64 { app.trans_live() }\npub fn fwd_orphan() -> u64 { app.trans_orphan() }\n")
         b2b_put(root, "apps/leaf/package.blood", "Package { name: \"leaf\", src: \".\", entry: \"leaf.main\", deps: [Dep { name: \"mid\" }] }\n")
-        b2b_put(root, "apps/leaf/main.blood", "namespace leaf;\npub fn main() -> u64 { mid.fwd() }\n")
+        b2b_put(root, "apps/leaf/main.blood", "namespace leaf;\npub fn main() -> u8 { if mid.fwd() == 0u64 { 0u8 } else { 1u8 } }\n")
         b2b_put(root, "apps/leaf/leaf_tests.blood", "namespace leaf;\ntest \"calls trans_orphan\" { let _ = mid.fwd_orphan() }\n")
         // No declared dep on `app`: Form slot-target scan must still pull `sneaky` into Phase 2.
         b2b_put(root, "apps/sneaky/package.blood", "Package { name: \"sneaky\", src: \".\", entry: \"sneaky.main\" }\n")
-        b2b_put(root, "apps/sneaky/main.blood", "namespace sneaky;\npub fn main() -> u64 { app.sneaky_target() }\n")
+        b2b_put(root, "apps/sneaky/main.blood", "namespace sneaky;\npub fn main() -> u8 { if app.sneaky_target() == 0u64 { 0u8 } else { 1u8 } }\n")
         // Unrelated package with a type error: must NOT be checked when Phase 2 stays scoped.
         b2b_put(root, "apps/unrelated/package.blood", "Package { name: \"unrelated\", src: \".\", entry: \"unrelated.main\" }\n")
-        b2b_put(root, "apps/unrelated/main.blood", "namespace unrelated;\npub fn main() -> u64 { \"broken_unrelated\" }\n")
+        b2b_put(root, "apps/unrelated/main.blood", "namespace unrelated;\npub fn main() -> u8 { \"broken_unrelated\" }\n")
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 66 }, "")?
 
         // 1. Transitive reverse dep (`leaf -> mid -> app`) wires `trans_live` without touching `unrelated`,
@@ -416,7 +416,7 @@ test "K2 two-phase wired lint scopes Phase 2 to transitive reverse deps, closes 
         //    error while broken, and once fixed sees `lib.Live` is live in `unrelated.main` -> 0 findings).
         let r4_err = b2b_lint(root.clone(), b2b_inv("$dir/db4", Command.Lint { targets: ["apps/app/live_impl.blood"], fix: Option<Apply>.None }), id.clone())
         assert r4_err.code != 0u8 && r4_err.text.contains("broken_unrelated")
-        b2b_put(root, "apps/unrelated/main.blood", "namespace unrelated;\npub fn main() -> u64 { let x = lib.Live { n: 1u64 }; x.n }\n")
+        b2b_put(root, "apps/unrelated/main.blood", "namespace unrelated;\npub fn main() -> u8 { let x = lib.Live { n: 1u64 }; if x.n == 0u64 { 0u8 } else { 1u8 } }\n")
         let prof4 = blood.drive_core.RunProfile.with_sink(.Telemetry)
         let lib4 = QueryStd {}
         let r4_ok = exec_lint_v2(b2b_inv("$dir/db5", Command.Lint { targets: ["apps/app/live_impl.blood"], fix: Option<Apply>.None }), root, mut lib4, id, mut prof4)?
@@ -437,7 +437,7 @@ test "K2 two-phase wired lint widens on implicit cross-package dot-call escapes 
         b2b_put(root, "pkg/lib/package.blood", "Package { name: \"lib\", src: \".\" }\n")
         b2b_put(root, "pkg/lib/lib.blood", "namespace lib;\npub struct Live { n: u64 }\n")
         b2b_put(root, "apps/app/package.blood", "Package { name: \"app\", src: \".\", entry: \"app.main\", deps: [Dep { name: \"lib\" }] }\n")
-        b2b_put(root, "apps/app/main.blood", "namespace app;\npub struct Box {}\npub fn Box.secret(b: Box) -> u64 { via_secret() }\npub fn Box.fn_secret(b: Box) -> u64 { via_fn_secret() }\npub fn Box.live_secret(b: Box) -> u64 { via_live_secret() }\npub trait Tr { fn make(x: Self) -> Box; }\npub fn Tr.twice<T: Tr>(x: T) -> u64 { let _ = x.make(); via_helper() }\nimpl Tr for u64 { fn make(x: u64) -> Box { Box {} } }\nimpl Tr for lib.Live { fn make(x: lib.Live) -> Box { Box {} } }\npub trait TestTr { fn tgo(x: Self) -> u64; }\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(root, "apps/app/main.blood", "namespace app;\npub struct Box {}\npub fn Box.secret(b: Box) -> u64 { via_secret() }\npub fn Box.fn_secret(b: Box) -> u64 { via_fn_secret() }\npub fn Box.live_secret(b: Box) -> u64 { via_live_secret() }\npub trait Tr { fn make(x: Self) -> Box; }\npub fn Tr.twice<T: Tr>(x: T) -> u64 { let _ = x.make(); via_helper() }\nimpl Tr for u64 { fn make(x: u64) -> Box { Box {} } }\nimpl Tr for lib.Live { fn make(x: lib.Live) -> Box { Box {} } }\npub trait TestTr { fn tgo(x: Self) -> u64; }\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(root, "apps/app/builtin_comp.blood", "namespace std.u64;\npub fn magic_esc(x: u64) -> u64 { app.via_builtin() + x }\n")
         b2b_put(root, "apps/app/via_secret.blood", "namespace app;\npub fn via_secret() -> u64 { 1u64 }\n")
         b2b_put(root, "apps/app/via_fn_secret.blood", "namespace app;\npub fn via_fn_secret() -> u64 { 2u64 }\n")
@@ -454,20 +454,20 @@ test "K2 two-phase wired lint widens on implicit cross-package dot-call escapes 
         // `OpenDot` calls do not resolve; `lint_k2_scoped_escape_hits` still conservatively widens
         // to the full workspace (exposing `broken_sentinel`) and reports `unwired_export` once clean.
         b2b_put(root, "apps/other/package.blood", "Package { name: \"other\", src: \".\", entry: \"other.main\", deps: [Dep { name: \"lib\" }] }\n")
-        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(root, "apps/other/main.blood", "namespace other;\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(root, "apps/other/other_tests.blood", "namespace other;\ntest \"fn\" { let _ = 0u64 }\n")
         // `test_deps`-only reverse dep.
         b2b_put(root, "apps/tdep/package.blood", "Package { name: \"tdep\", src: \".\", entry: \"tdep.main\", test_deps: [Dep { name: \"app\" }] }\n")
-        b2b_put(root, "apps/tdep/main.blood", "namespace tdep;\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(root, "apps/tdep/main.blood", "namespace tdep;\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(root, "apps/tdep/tdep_tests.blood", "namespace tdep;\ntest \"td\" { let _ = app.tdep_orphan() }\n")
         // Mixed declared + undeclared chain: `q1 -decl-> q2 -undecl-> app`.
         b2b_put(root, "pkg/q2/package.blood", "Package { name: \"q2\", src: \".\" }\n")
         b2b_put(root, "pkg/q2/q2.blood", "namespace q2;\npub fn relay() -> u64 { app.chain_live() }\n")
         b2b_put(root, "apps/q1/package.blood", "Package { name: \"q1\", src: \".\", entry: \"q1.main\", deps: [Dep { name: \"q2\" }] }\n")
-        b2b_put(root, "apps/q1/main.blood", "namespace q1;\npub fn main() -> u64 { q2.relay() }\n")
+        b2b_put(root, "apps/q1/main.blood", "namespace q1;\npub fn main() -> u8 { if q2.relay() == 0u64 { 0u8 } else { 1u8 } }\n")
         // Broken unrelated package: ignored whenever Phase 2 stays scoped, seen when widened.
         b2b_put(root, "apps/broken/package.blood", "Package { name: \"broken\", src: \".\", entry: \"broken.main\" }\n")
-        b2b_put(root, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u64 { \"broken_sentinel\" }\n")
+        b2b_put(root, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u8 { \"broken_sentinel\" }\n")
         let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 1, c: 8, d: 67 }, "")?
 
         // Unrelated target stays scoped despite `impl Tr for u64`, `impl Tr for lib.Live`, `Tr.twice`, and `std.u64.magic_esc`.
@@ -492,7 +492,7 @@ test "K2 two-phase wired lint widens on implicit cross-package dot-call escapes 
             let re = b2b_lint(root, b2b_inv("$dir/db-we-$i", Command.Lint { targets: [widen_targets[i].clone()], fix: Option<Apply>.None }), id)
             assert re.code != 0u8 && re.text.contains("broken_sentinel")
         }
-        b2b_put(root, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(root, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u8 { 0u8 }\n")
         for i in 0..widen_targets.len() {
             let ro = b2b_lint(root, b2b_inv("$dir/db-wo-$i", Command.Lint { targets: [widen_targets[i].clone()], fix: Option<Apply>.None }), id)
             if widen_targets[i] == "apps/app/via_fn_secret.blood" {
@@ -502,7 +502,7 @@ test "K2 two-phase wired lint widens on implicit cross-package dot-call escapes 
             }
         }
         // Undeclared cross-package dot calls fail under `QtScope.Pkg`; declaring `Dep { name: "app" }` resolves them.
-        b2b_put(root, "apps/other/main.blood", "namespace other\npub fn main() -> u64 { 1u64.make().secret() }\n")
+        b2b_put(root, "apps/other/main.blood", "namespace other\npub fn main() -> u8 { if 1u64.make().secret() == 0u64 { 0u8 } else { 1u8 } }\n")
         let r_undecl = b2b_lint(root, b2b_inv("$dir/db-undecl", .Lint { targets: ["apps/app/via_secret.blood"], fix: .None }), id)
         assert r_undecl.code != 0 && r_undecl.text.contains("dot_call")
         b2b_put(root, "apps/other/package.blood", "Package { name: \"other\", src: \".\", entry: \"other.main\", deps: [Dep { name: \"lib\" }, Dep { name: \"app\" }] }\n")
@@ -515,11 +515,11 @@ test "K2 two-phase wired lint widens on implicit cross-package dot-call escapes 
         b2b_put(sroot, "std/package.blood", "Package { name: \"std\", src: \".\", deps: [Dep { name: \"base\" }] }\n")
         b2b_put(sroot, "std/lib.blood", "namespace std;\npub fn use_base() -> u64 { base.ping() }\n")
         b2b_put(sroot, "apps/base/package.blood", "Package { name: \"base\", src: \".\", entry: \"base.main\" }\n")
-        b2b_put(sroot, "apps/base/main.blood", "namespace base;\npub fn main() -> u64 { 0u64 }\n")
+        b2b_put(sroot, "apps/base/main.blood", "namespace base;\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(sroot, "apps/base/ping.blood", "namespace base;\npub fn ping() -> u64 { 1u64 }\n")
         b2b_put(sroot, "apps/base/base_tests.blood", "namespace base;\ntest \"p\" { let _ = ping() }\n")
         b2b_put(sroot, "apps/broken/package.blood", "Package { name: \"broken\", src: \".\", entry: \"broken.main\" }\n")
-        b2b_put(sroot, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u64 { \"broken_std_sentinel\" }\n")
+        b2b_put(sroot, "apps/broken/main.blood", "namespace broken;\npub fn main() -> u8 { \"broken_std_sentinel\" }\n")
         let rs = b2b_lint(sroot, b2b_inv("$dir/db-std", Command.Lint { targets: ["apps/base/ping.blood"], fix: Option<Apply>.None }), id)
         assert rs.code != 0u8 && rs.text.contains("broken_std_sentinel")
     }

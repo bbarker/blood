@@ -2260,23 +2260,23 @@ test "issue 1237: provide rejects bundled std.Unsafe with ServiceWiring and acti
     let trusts: Vec<blood.PackageTrust> = [if r == std_id { blood.PackageTrust.Std } else { blood.PackageTrust.User } for r in rows]
 
     // Refused in local FFI main (direct, single-member, nested, unused, duplicated, and pinned).
-    let direct = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { caps.All } { caps.Sys.pid() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let direct = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { caps.All } { let _ = caps.Sys.pid(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert direct.starts_with("rej:service_wiring:") && direct.contains("bundle `caps.All`:") && direct.contains("provide { std.Unsafe, B }") && direct.contains("remove `std.Unsafe`")
-    let only_u = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { caps.OnlyUnsafe } { 0i32 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let only_u = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { caps.OnlyUnsafe } { 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert only_u.starts_with("rej:service_wiring:") && only_u.contains("bundle `caps.OnlyUnsafe`:") && only_u.contains("provide { std.Unsafe }")
-    let nested = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { caps.Outer } { caps.Sys.pid() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let nested = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { caps.Outer } { let _ = caps.Sys.pid(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert nested.starts_with("rej:service_wiring:") && nested.contains("bundle `caps.Outer` (via `caps.Inner`):")
-    let both = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { std.Unsafe, caps.All } { caps.Sys.pid() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let both = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { std.Unsafe, caps.All } { let _ = caps.Sys.pid(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert both.starts_with("rej:service_wiring:") && both.contains("bundle `caps.All`:")
-    let pinned = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { caps.Sys = caps.All } { caps.Sys.pid() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let pinned = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { caps.Sys = caps.All } { let _ = caps.Sys.pid(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert pinned.starts_with("rej:service_wiring:") && pinned.contains("bundle `caps.All`:")
 
     // No acceptance widening in helpers (even holding needs), closures, pure, external, or std.
     let helper = cs_status_trusts(w, "namespace caps; fn h() -> i32 needs { std.Unsafe } { provide { caps.All } { caps.Sys.pid() } }", "apps/caps/lib.blood", "caps.h", ffi_pkg, rows, trusts)
     assert helper.starts_with("rej:service_wiring:") && helper.contains("bundle `caps.All`:")
-    let closure = cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { caps.take_fn(|| -> i32 { provide { caps.All } { 0i32 } }) }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
+    let closure = cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { let _ = caps.take_fn(|| -> i32 { provide { caps.All } { 0i32 } }); 0u8 }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts)
     assert closure.starts_with("rej:service_wiring:") && closure.contains("bundle `caps.All`:")
-    let pure_res = cs_status_trusts(w, "namespace pure; pub fn main() -> i32 { provide { caps.All } { 0i32 } }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows, trusts)
+    let pure_res = cs_status_trusts(w, "namespace pure; pub fn main() -> u8 { provide { caps.All } { 0u8 } }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows, trusts)
     assert pure_res.starts_with("rej:service_wiring:") && pure_res.contains("bundle `caps.All`:")
     let ext_res = cs_status_trusts(w, "namespace ext; @export(\"e\") pub fn e() -> i32 { provide { caps.All } { 0i32 } }", "$ext_root/e.blood", "ext.e", ext_pkg, rows, trusts)
     assert ext_res.starts_with("rej:service_wiring:") && ext_res.contains("bundle `caps.All`:")
@@ -2285,18 +2285,18 @@ test "issue 1237: provide rejects bundled std.Unsafe with ServiceWiring and acti
 
     // Actionable alternative works in local FFI root (including lazy bundles without Unsafe)
     // and keeps capability/FFI checks unchanged elsewhere.
-    let alt_ok = "namespace caps; pub fn main() -> u64 { provide { std.Unsafe, caps.OnlySys } { let _ = caps.Sys.pid(); std.Ptr.read(std.Ptr.from_raw(8u64)) } }"
+    let alt_ok = "namespace caps; pub fn main() -> u8 { provide { std.Unsafe, caps.OnlySys } { let _ = caps.Sys.pid(); let _ = std.Ptr.read(std.Ptr.from_raw(8u64)); 0u8 } }"
     assert cs_status_trusts(w, alt_ok, "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts) == "ok"
     assert cs_status_trusts(w, "namespace caps; fn h() -> i32 needs { caps.All } { let _ = std.Ptr.read(std.Ptr.from_raw(8u64)); caps.Sys.pid() }", "apps/caps/lib.blood", "caps.h", ffi_pkg, rows, trusts) == "ok"
     assert cs_status_trusts(w, "namespace pure; fn h() -> i32 needs { caps.All } { 0i32 }", "pkg/pure/lib.blood", "pure.h", pure_pkg, rows, trusts).starts_with("rej:service_wiring:")
-    assert cs_status_trusts(w, "namespace pure; pub fn main() -> i32 { provide { std.Unsafe, caps.OnlySys } { 0i32 } }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows, trusts).starts_with("rej:service_wiring:")
+    assert cs_status_trusts(w, "namespace pure; pub fn main() -> u8 { provide { std.Unsafe, caps.OnlySys } { 0u8 } }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows, trusts).starts_with("rej:service_wiring:")
     assert cs_status_trusts(w, "namespace ext; @export(\"e2\") pub fn e2() -> i32 { provide { std.Unsafe, caps.OnlySys } { 0i32 } }", "$ext_root/e2.blood", "ext.e2", ext_pkg, rows, trusts).starts_with("rej:service_wiring:")
     assert cs_status_trusts(w, "namespace caps; fn sneak() -> i32 { provide { std.Unsafe, caps.OnlySys } { 0i32 } }", "apps/caps/lib.blood", "caps.sneak", ffi_pkg, rows, trusts).starts_with("rej:service_wiring:")
     // Lazy bundle beside std.Unsafe: unused unattained Clock.Live passes; using it fails.
-    assert cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { std.Unsafe, caps.LazyMix } { caps.Sys.pid() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts) == "ok"
-    assert cs_status_trusts(w, "namespace caps; pub fn main() -> u64 { provide { std.Unsafe, caps.LazyMix } { std.sys.Clock.now() } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts).starts_with("rej:service_wiring:")
+    assert cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { std.Unsafe, caps.LazyMix } { let _ = caps.Sys.pid(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts) == "ok"
+    assert cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { std.Unsafe, caps.LazyMix } { let _ = std.sys.Clock.now(); 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts).starts_with("rej:service_wiring:")
     // A bundle containing an ordinary non-foreign service stays Unsupported(Construct.Provide).
-    assert cs_status_trusts(w, "namespace caps; pub fn main() -> i32 { provide { caps.PlainB } { 0i32 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts) == "unsup:construct: provide"
+    assert cs_status_trusts(w, "namespace caps; pub fn main() -> u8 { provide { caps.PlainB } { 0u8 } }", "apps/caps/main.blood", "caps.main", ffi_pkg, rows, trusts) == "unsup:construct: provide"
 }
 
 /// Issue #1821: a type method or associated function named `main` (`Page.main`), a parameterized
@@ -2407,4 +2407,35 @@ test "issue #1821: methods, associated fns, trait ops, and service ops named mai
 
     let bad = cs_status_pkg(w, "namespace repro; pub fn bad() { main() }", "apps/repro/main.blood", "repro.bad", pkg, row_pkgs)
     assert bad.starts_with("rej:service_wiring:") && bad.contains("program root")
+}
+
+/// Issue #2567: `blood check` said `ok` for a manifest `entry` that `blood build` then refused with no
+/// source location, in the emitter.
+test "a manifest's program entry takes nothing and returns unit or a u8" {
+    let w = cs_world("app", "namespace app;\npub type ExitCode = u8 where self < 100u8;\npub struct Boxed { raw: u8 }\npub enum Oops { Bad }\n", "apps/app/types.blood")?
+    let pkg = blood.PkgMeta { id: blood.PackageId.of_root("apps/app"), trust: blood.PackageTrust.User, allow_ffi: true, is_root: true, root: "apps/app", entry: "app.main" }
+    let rows = [pkg.id for _ in w.row_ns]
+    let path = "apps/app/main.blood"
+    for source in [
+        "pub fn main() {}",
+        "pub fn main() -> u8 { 3u8 }",
+        "pub fn main() -> ExitCode { 3u8 }",
+        "pub fn main() fails { Oops } { fail Oops.Bad }",
+        "pub fn main() -> u8 fails { Oops } { fail Oops.Bad }",
+    ] {
+        assert cs_status_pkg(w, "namespace app;\n$source", path, "app.main", pkg, rows) == "ok"
+    }
+    for (result, value) in [("i32", "0i32"), ("u64", "0u64"), ("bool", "true"), ("str", "\"\""), ("Boxed", "Boxed { raw: 3u8 }"), ("(u8, u8)", "(0u8, 0u8)"), ("u64 fails { Oops }", "0u64")] {
+        let source = "namespace app;\npub fn main() -> $result { $value }"
+        let said = cs_status_pkg(w, source, path, "app.main", pkg, rows)
+        assert said.starts_with("rej:type_mismatch:a program's `main` returns `()` or `u8`, its exit status, but this one returns ")
+        // Only the entry the manifest names: any other `main`, and a function that isn't one.
+        assert cs_status_pkg(w, source, path, "app.main", blood.PkgMeta { entry: "", ..pkg.clone() }, rows) == "ok"
+        assert cs_status_pkg(w, source, path, "app.main", blood.PkgMeta { entry: "app.tool.main", ..pkg.clone() }, rows) == "ok"
+    }
+    let takes = "namespace app;\npub fn main(n: u64) -> u8 { n.to_u8() }"
+    assert cs_status_pkg(w, takes, path, "app.main", pkg, rows) == "rej:argument_arity_mismatch:a program's `main` takes no parameters: read its arguments with `std.os.args()`"
+    // A C library's `entry` names an `@export` function, which may take and return anything C can.
+    let library = blood.PkgMeta { entry: "app.total", ..pkg.clone() }
+    assert cs_status_pkg(w, "namespace app;\n@export(\"app_total\")\npub fn total(n: i32) -> i32 { n }", path, "app.total", library, rows) == "ok"
 }

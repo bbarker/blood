@@ -13,7 +13,7 @@ test "qv2_run blood check refuses const evaluation failures across bare, scoped,
         std.os.mkdir_all("$root/src")?
         std.sys.Fs.write("$root/package.blood", std.bytes.of_str("Package { name: \"repro\", version: \"0.1.0\", entry: \"repro.main\" }\n"))?
         std.sys.Fs.write("$root/src/helper.blood", std.bytes.of_str("namespace repro;\npub fn scale() -> u32 { 1000 }\n"))?
-        std.sys.Fs.write("$root/src/main.blood", std.bytes.of_str("namespace repro;\npub const TTL_MS: u32 = 60 * 24 * 60 * 60 * scale()\npub fn main() -> u32 { TTL_MS }\n"))?
+        std.sys.Fs.write("$root/src/main.blood", std.bytes.of_str("namespace repro;\npub const TTL_MS: u32 = 60 * 24 * 60 * 60 * scale()\npub fn main() -> u8 { if TTL_MS > 0 { 0 } else { 1 } }\n"))?
 
         let disk = blood.drive_core.system_disk()
         let id = blood.emit.BinaryIdentity.from_hash(blood.query.cd_hash(137), "")?
