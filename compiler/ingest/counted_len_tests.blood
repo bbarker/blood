@@ -1,0 +1,25 @@
+/// A constant's counted length (`[T; _]`) must not outlive the parser: the stored definitions are
+/// the ones that a written length gives.
+namespace blood.ingest;
+
+priv fn counted_stage(len: str) -> Candidate fails { blood.Unsupported, blood.drive_core.Corrupt } {
+    let unit = SourceUnit {
+        path: "src/names.blood", batch: "app",
+        text: "namespace app\npub const NAMES: [str; $len] = [\"sword\", \"bow\", \"axe\"]\npub fn count() -> u64 { NAMES.len() }\npub fn names() -> [str] { NAMES }\n"
+    }
+    stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit }] }, CommitRule.WhenClean, 1)?
+}
+
+test "a counted length stores the same definitions as the written one" {
+    let counted = counted_stage("_")?
+    let written = counted_stage("3")?
+    let other = counted_stage("4")?
+    assert counted.faults.len() == 0 && written.faults.len() == 0
+    for name in ["app.NAMES", "app.count", "app.names"] {
+        let a = sv3_binding(counted.clone(), name)?
+        let b = sv3_binding(written.clone(), name)?
+        assert a.def == b.def && a.form == b.form
+    }
+    // The hashes do tell lengths apart: a wrong one is another definition.
+    assert sv3_binding(counted, "app.NAMES")?.form != sv3_binding(other, "app.NAMES")?.form
+}
