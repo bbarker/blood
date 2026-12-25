@@ -453,11 +453,12 @@ priv fn ScriptSourceOverride.refusal(
             })
         }
         s.remap_capture(mut capture)
-        return qv2_refusal(.Rejected(out), pin, capture, request, fmt, errors)
+        return qv2_refusal(.Rejected(out), pin, capture, request, fmt, errors, CHECKS_SKIPPED)
     }
-    qv2_refusal(fault, pin, capture, request, fmt, errors)
+    qv2_refusal(fault, pin, capture, request, fmt, errors, CHECKS_SKIPPED)
 }
 
+/// The refusal of a run that would have checked the code (`check`, `load`, `build`, a script).
 priv fn qv2_refusal_for(
     fault: ImportFault,
     pin: blood_core.PublishFence,
@@ -469,7 +470,7 @@ priv fn qv2_refusal_for(
 ) -> blood.diag.Rendered {
     match ov {
         .Some(s) => s.refusal(fault, pin, mut capture, request, fmt, errors)
-        .None => qv2_refusal(fault, pin, capture, request, fmt, errors)
+        .None => qv2_refusal(fault, pin, capture, request, fmt, errors, CHECKS_SKIPPED)
     }
 }
 

@@ -24,22 +24,37 @@ pub struct V2Report {
     rebuilds: u64
     seal_hit: bool
     work: blood.query.WorkLedger = blood.query.WorkLedger {}
+    /// What this run left out, in words, or empty. It is never a diagnostic.
+    note: str = ""
 }
+
+/// Said by a run that would have checked the code, but stopped at a load error. Without it, the
+/// load errors read as all there is to fix.
+priv const CHECKS_SKIPPED: str = "type and ownership checks were skipped; fix the load errors first"
 
 fn qv2_hex(h: blood_core.ContentDigest) -> str {
     blood.Hash.hex(blood.Hash { a: h.a, b: h.b, c: h.c, d: h.d })
 }
 
 /// Render a load refusal for non-JSON formats, keeping the TTY document and compact receipt.
-priv fn qv2_render_non_json_refusal(fault: ImportFault, delta: blood.ingest.IngestDelta, fmt: blood.diag.RenderFormat, errors: blood.diag.ErrorLimit) -> blood.diag.Rendered {
-    let doc = qv2_build_import_doc(fault, delta, errors)
-    let compact_text: Option<str> = if fmt is .Tty { Option.Some(qv2_import_text(fault, delta, .Compact, errors)) } else { Option.None }
-    blood.diag.Rendered { text: qv2_import_text(fault, delta, fmt, errors), code: 1u8, doc, compact_text }
+/// `note` ends all three, unless it is empty.
+priv fn qv2_render_non_json_refusal(fault: ImportFault, delta: blood.ingest.IngestDelta, fmt: blood.diag.RenderFormat, errors: blood.diag.ErrorLimit, note: str) -> blood.diag.Rendered {
+    let last = if note == "" { "" } else { "note: $note\n" }
+    let doc = match qv2_build_import_doc(fault, delta, errors) {
+        .Some(.Frames { frames, footer_count, footer_refused, footer_note, time }) if note != "" => {
+            let both = if footer_note == "" { note.clone() } else { "$footer_note; $note" }
+            Option<blood.diag.HumanDoc>.Some(.Frames { frames, footer_count, footer_refused, footer_note: both, time })
+        }
+        built => built
+    }
+    let compact_text: Option<str> = if fmt is .Tty { .Some("${qv2_import_text(fault, delta, .Compact, errors)}$last") } else { .None }
+    blood.diag.Rendered { text: "${qv2_import_text(fault, delta, fmt, errors)}$last", code: 1u8, doc, compact_text }
 }
 
 /// Binding can fail before there is a candidate snapshot. Keep the accepted
 /// pin and report the exact captured bytes and structured root faults.
-fn qv2_refusal(fault: ImportFault, pin: blood_core.PublishFence, capture: QueryCapture, request: blood.query.QueryRequest, fmt: blood.diag.RenderFormat, errors: blood.diag.ErrorLimit = blood.diag.ErrorLimit.Default) -> blood.diag.Rendered {
+/// `note` says what the command left out because of them, if anything.
+fn qv2_refusal(fault: ImportFault, pin: blood_core.PublishFence, capture: QueryCapture, request: blood.query.QueryRequest, fmt: blood.diag.RenderFormat, errors: blood.diag.ErrorLimit = blood.diag.ErrorLimit.Default, note: str = "") -> blood.diag.Rendered {
     match fault {
         .Query(qf) => return qv2_host_refused(HostRefusal { text: "import: ${qv2_query_fault_text(qf)}" }, fmt, 2u8)
         .Malformed(msg) => return qv2_host_refused(HostRefusal { text: "import: $msg" }, fmt, 2u8)
@@ -50,9 +65,9 @@ fn qv2_refusal(fault: ImportFault, pin: blood_core.PublishFence, capture: QueryC
             let order = qv2_sort_rejected(rows, capture.delta)
             let sorted: Vec<blood.ingest.LocatedFault> = Vec.with_capacity(rows.len())
             for row in move order { sorted.push(rows[row.index].clone()) }
-            return qv2_render_non_json_refusal(.Rejected(move sorted), capture.delta, fmt, errors)
+            return qv2_render_non_json_refusal(.Rejected(move sorted), capture.delta, fmt, errors, note)
         }
-        return qv2_render_non_json_refusal(fault, capture.delta, fmt, errors)
+        return qv2_render_non_json_refusal(fault, capture.delta, fmt, errors, note)
     }
     let messages: Vec<str> = []
     let causes: Vec<Vec<u8>> = []
@@ -88,7 +103,7 @@ fn qv2_refusal(fault: ImportFault, pin: blood_core.PublishFence, capture: QueryC
         head: qv2_hex(pin.head.root), generation: pin.generation.value, evaluated: qv2_hex(pin.head.root)
         roots: qv2_hex(roots), diagnostics: messages, causes: qv2_hex(refusals), answers: qv2_hex(answers)
         defs: 0, records: 0, rechecked: 0, producers: 0, pages: 0, rebuilds: 0, seal_hit: false
-        peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0
+        peak_rss_bytes: std.perf.peak_rss_bytes() ?? 0, note: note.clone()
     }, 1u8)
 }
 
