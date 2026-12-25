@@ -1113,7 +1113,7 @@ priv layer SgIoProbeStore(): SgIoProbe {
 
 priv layer SgIoProbeFs: std.sys.Fs needs { std.sys.Fs, SgIoProbe } {
     fn native_fd(_fd: std.os.Fd) -> Option<std.sys.NativeFileFd> { Option.None }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         SgIoProbe.note_direct_write(path)
         std.sys.Fs.write(path, bytes)?
     }
@@ -1184,7 +1184,7 @@ priv layer SgIoProbeFs: std.sys.Fs needs { std.sys.Fs, SgIoProbe } {
         if SgIoProbe.is_gen_tmp(shown) { SgIoProbe.note_gen_tmp_fd(fd.raw) }
         move fd
     }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         SgIoProbe.note_direct_write(path.display_safe())
         std.sys.Fs.write_os(path, bytes)?
     }

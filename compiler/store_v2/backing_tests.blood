@@ -186,7 +186,7 @@ priv layer TamperedPinFs: std.sys.Fs needs { std.sys.Fs, PinTamper } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { std.sys.Fs.read(path)? }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into(path, mut into)? }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text(path)? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { std.sys.Fs.list(dir)? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } {
         if PinTamper.mode() is .DanglingSymlink && path.ends_with("/backing") {
@@ -274,7 +274,7 @@ priv layer TamperedPinFs: std.sys.Fs needs { std.sys.Fs, PinTamper } {
         std.sys.Fs.open_mode_os(path, how, mode)?
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into_os(path, mut into)? }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_os(path)? }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_follow_os(path)? }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { std.sys.Fs.exists_os(path)? }
@@ -955,7 +955,7 @@ priv layer PackProbeFs: std.sys.Fs needs { std.sys.Fs, PackProbe } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { std.sys.Fs.read(path)? }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into(path, mut into)? }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text(path)? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { std.sys.Fs.list(dir)? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat(path)? }
     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_fd(fd)? }
@@ -999,7 +999,7 @@ priv layer PackProbeFs: std.sys.Fs needs { std.sys.Fs, PackProbe } {
         move fd
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into_os(path, mut into)? }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_os(path)? }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_follow_os(path)? }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { std.sys.Fs.exists_os(path)? }
@@ -1518,7 +1518,7 @@ priv layer IdxProbeFs: std.sys.Fs needs { std.sys.Fs, IdxProbe } {
         IdxProbe.note_close(-98i32)
     }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text(path)? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         if IdxProbe.writes_denied() { fail std.sys.io(std.sys.IoKind.Denied, path) }
         std.sys.Fs.write(path, bytes)?
     }
@@ -1601,7 +1601,7 @@ priv layer IdxProbeFs: std.sys.Fs needs { std.sys.Fs, IdxProbe } {
         move fd
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into_os(path, mut into)? }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         if IdxProbe.writes_denied() { fail std.sys.io(std.sys.IoKind.Denied, path.display_safe()) }
         std.sys.Fs.write_os(path, bytes)?
     }
@@ -2773,7 +2773,7 @@ priv layer BackingIoProbeFs: std.sys.Fs needs { std.sys.Fs, BackingIoProbe } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { std.sys.Fs.read(path)? }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into(path, mut into)? }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sys.Fs.read_text(path)? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write(path, bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { std.sys.Fs.list(dir)? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat(path)? }
     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } {
@@ -2854,7 +2854,7 @@ priv layer BackingIoProbeFs: std.sys.Fs needs { std.sys.Fs, BackingIoProbe } {
     }
     fn open_mode_os(path: std.path.OsPath, how: std.sys.OpenHow, mode: u32) -> std.os.Fd fails { std.sys.IoError } { std.sys.Fs.open_mode_os(path, how, mode)? }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { std.sys.Fs.read_into_os(path, mut into)? }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { std.sys.Fs.write_os(path, bytes)? }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_os(path)? }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { std.sys.Fs.stat_follow_os(path)? }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { std.sys.Fs.exists_os(path)? }

@@ -237,7 +237,7 @@ priv layer IlCountFs: std.sys.Fs needs { std.sys.Fs, IlFsGate } {
         IlFsGate.note_open(path.clone(), true)?
         std.sys.Fs.read_text(path)?
     }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         IlFsGate.note_write(path.clone())?
         std.sys.Fs.write(path, bytes)?
     }
@@ -313,7 +313,7 @@ priv layer IlCountFs: std.sys.Fs needs { std.sys.Fs, IlFsGate } {
         IlFsGate.note_open(path.display_safe(), true)?
         std.sys.Fs.read_into_os(path, mut into)?
     }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         IlFsGate.note_write(path.display_safe())?
         std.sys.Fs.write_os(path, bytes)?
     }

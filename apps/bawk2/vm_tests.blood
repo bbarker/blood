@@ -318,7 +318,7 @@ test "vm: file redirection and getline via MemFs" {
         std.sys.Process.Test,
         std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/in.txt", std.slice.to_vec("r1\nr2\n"))?
+        std.sys.Fs.write("/in.txt", "r1\nr2\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("BEGIN { print \"hi\" > \"/o.txt\"; print \"lo\" >> \"/o.txt\"; close(\"/o.txt\"); while ((getline line < \"/o.txt\") > 0) print \"G:\" line; close(\"/o.txt\") } { print FILENAME \":\" FNR \":\" $0 }"),
             vt_bytes("x=5"),
@@ -391,8 +391,8 @@ test "vm: recursion cap, for-in delete-all, modified Str field compare, and fake
         std.sys.Process.Test,
         std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/f1", std.slice.to_vec("1a\n1b\n"))?
-        std.sys.Fs.write("/f2", std.slice.to_vec("2a\n2b\n"))?
+        std.sys.Fs.write("/f1", "1a\n1b\n")?
+        std.sys.Fs.write("/f2", "2a\n2b\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("function jump() { nextfile } { print $0; jump() }"),
             vt_bytes("/f1"),
@@ -608,7 +608,7 @@ test "vm: printf RecSpan, %c strnum, dirty $0, sprintf reuse, getline, sub/gsub,
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/gl_a.txt", std.slice.to_vec("one\ntwo\n"))?
+        std.sys.Fs.write("/gl_a.txt", "one\ntwo\n")?
         let raw: Vec<std.bytes.Bytes> = [vt_bytes("BEGIN { getline a < \"/gl_a.txt\"; getline b < \"/gl_a.txt\"; close(\"/gl_a.txt\"); getline c < \"/gl_a.txt\"; print a, b, c }")]
         let rc_code: u8 = exec_raw_args("bawk2", raw)
         let out_v: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
@@ -691,8 +691,8 @@ test "vm: P1 regressions (prefilter, record-local, sprintf+sub, NumLoop, cli_var
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/p2_f1.txt", std.slice.to_vec("a\n"))?
-        std.sys.Fs.write("/p2_f2.txt", std.slice.to_vec("b\n"))?
+        std.sys.Fs.write("/p2_f1.txt", "a\n")?
+        std.sys.Fs.write("/p2_f2.txt", "b\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("{ t = 1; getline; print t, $$0 }"),
             vt_bytes("/p2_f1.txt"),
@@ -707,8 +707,8 @@ test "vm: P1 regressions (prefilter, record-local, sprintf+sub, NumLoop, cli_var
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/p2_g1.txt", std.slice.to_vec("a\n"))?
-        std.sys.Fs.write("/p2_g2.txt", std.slice.to_vec("b\n"))?
+        std.sys.Fs.write("/p2_g1.txt", "a\n")?
+        std.sys.Fs.write("/p2_g2.txt", "b\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("BEGIN { ARGV[2] = \"t=9\"; ARGV[3] = \"/p2_g2.txt\"; ARGC = 4 } { t = 1; getline v; print t, v }"),
             vt_bytes("/p2_g1.txt"),
@@ -863,7 +863,7 @@ test "vm: invariants (concat aliasing, gsub escapes/zero-len, getline RS/EOF, sp
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/w3c_gl.txt", std.slice.to_vec("first\nsecond\nthird"))?
+        std.sys.Fs.write("/w3c_gl.txt", "first\nsecond\nthird")?
         let raw: Vec<std.bytes.Bytes> = [vt_bytes("BEGIN { f = \"/w3c_gl.txt\"; while ((getline ln < f) > 0) { tot += length(ln); if (tot == 5) keep = ln } r = (getline ln < f); close(f); print tot, keep, r }")]
         let rc: u8 = exec_raw_args("bawk2", raw)
         let ov: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
@@ -941,8 +941,8 @@ test "vm: sub/gsub on NR and FNR under active prefilter (main, END, helper, MemF
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/w3c_f1.txt", std.slice.to_vec("x\ny\n"))?
-        std.sys.Fs.write("/w3c_f2.txt", std.slice.to_vec("a\nhit\n"))?
+        std.sys.Fs.write("/w3c_f1.txt", "x\ny\n")?
+        std.sys.Fs.write("/w3c_f2.txt", "a\nhit\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("/hit/ { print gsub(/^2$/, \"9\", FNR) }"),
             vt_bytes("/w3c_f1.txt"),
@@ -979,8 +979,8 @@ test "vm: SubOp and Getline direct-effect regressions (NF/FS/NR/$3/array/END)" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/eff_in.txt", std.slice.to_vec("a b c\nx,y\n"))?
-        std.sys.Fs.write("/eff_f2.txt", std.slice.to_vec("NEW\n"))?
+        std.sys.Fs.write("/eff_in.txt", "a b c\nx,y\n")?
+        std.sys.Fs.write("/eff_f2.txt", "NEW\n")?
         let r1: u8 = exec_raw_args("bawk2", [vt_bytes("NR == 1 { getline $2 < \"/eff_f2.txt\"; print $0 }"), vt_bytes("/eff_in.txt")])
         let o1v: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
         assert r1 == 0u8 && std.text.from_utf8_lossy(o1v.view_of()) == "a NEW c\n"
@@ -989,8 +989,8 @@ test "vm: SubOp and Getline direct-effect regressions (NF/FS/NR/$3/array/END)" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/eff_in.txt", std.slice.to_vec("a b c\nx,y\n"))?
-        std.sys.Fs.write("/eff_f2.txt", std.slice.to_vec("NEW\n"))?
+        std.sys.Fs.write("/eff_in.txt", "a b c\nx,y\n")?
+        std.sys.Fs.write("/eff_f2.txt", "NEW\n")?
         let r1e: u8 = exec_raw_args("bawk2", [vt_bytes("/hit/ { } END { getline $2 < \"/eff_f2.txt\"; print $0 }"), vt_bytes("/eff_in.txt")])
         let o1ev: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
         assert r1e == 0u8 && std.text.from_utf8_lossy(o1ev.view_of()) == "x,y NEW\n"
@@ -999,8 +999,8 @@ test "vm: SubOp and Getline direct-effect regressions (NF/FS/NR/$3/array/END)" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/eff_in.txt", std.slice.to_vec("a b c\nx,y\n"))?
-        std.sys.Fs.write("/eff_fs.txt", std.slice.to_vec(",\n"))?
+        std.sys.Fs.write("/eff_in.txt", "a b c\nx,y\n")?
+        std.sys.Fs.write("/eff_fs.txt", ",\n")?
         let r2: u8 = exec_raw_args("bawk2", [vt_bytes("NR == 1 { getline FS < \"/eff_fs.txt\" } NR == 2 { print $1, $2 }"), vt_bytes("/eff_in.txt")])
         let o2v: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
         assert r2 == 0u8 && std.text.from_utf8_lossy(o2v.view_of()) == "x y\n"
@@ -1009,8 +1009,8 @@ test "vm: SubOp and Getline direct-effect regressions (NF/FS/NR/$3/array/END)" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/eff_in.txt", std.slice.to_vec("a b c\nx,y\n"))?
-        std.sys.Fs.write("/eff_nf.txt", std.slice.to_vec("2\n"))?
+        std.sys.Fs.write("/eff_in.txt", "a b c\nx,y\n")?
+        std.sys.Fs.write("/eff_nf.txt", "2\n")?
         let r3: u8 = exec_raw_args("bawk2", [vt_bytes("NR == 1 { getline NF < \"/eff_nf.txt\"; print NF, $0 }"), vt_bytes("/eff_in.txt")])
         let o3v: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
         assert r3 == 0u8 && std.text.from_utf8_lossy(o3v.view_of()) == "2 a b\n"
@@ -1019,8 +1019,8 @@ test "vm: SubOp and Getline direct-effect regressions (NF/FS/NR/$3/array/END)" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/eff_in.txt", std.slice.to_vec("a b c\nx,y\n"))?
-        std.sys.Fs.write("/eff_nr.txt", std.slice.to_vec("42\n"))?
+        std.sys.Fs.write("/eff_in.txt", "a b c\nx,y\n")?
+        std.sys.Fs.write("/eff_nr.txt", "42\n")?
         let r4: u8 = exec_raw_args("bawk2", [vt_bytes("NR == 1 { getline NR < \"/eff_nr.txt\"; print NR }"), vt_bytes("/eff_in.txt")])
         let o4v: Vec<u8> = std.sys.Stdio.Capture.stdout_bytes()
         assert r4 == 0u8 && std.text.from_utf8_lossy(o4v.view_of()) == "42\n"
@@ -1260,10 +1260,10 @@ priv fn vt_cli_sandboxed(prog: [u8], raw: Vec<std.bytes.Bytes>, stdin_data: str,
         std.sys.Clock.Fixed,
         std.sys.Process.Test,
     } {
-        let _ = try std.sys.Fs.write("/prog.awk", std.slice.to_vec("{ print \"P:\" $0 }\n"))
-        let _ = try std.sys.Fs.write("/evil.awk", std.slice.to_vec("BEGIN { system(\"echo no\") }\n"))
-        let _ = try std.sys.Fs.write("/data.txt", std.slice.to_vec("ok\n"))
-        let _ = try std.sys.Fs.write("/secret.txt", std.slice.to_vec("nope\n"))
+        let _ = try std.sys.Fs.write("/prog.awk", "{ print \"P:\" $0 }\n")
+        let _ = try std.sys.Fs.write("/evil.awk", "BEGIN { system(\"echo no\") }\n")
+        let _ = try std.sys.Fs.write("/data.txt", "ok\n")
+        let _ = try std.sys.Fs.write("/secret.txt", "nope\n")
         if secret_env {
             std.sys.Env.Test.set("SECRET", "1")
         }
@@ -1418,8 +1418,8 @@ test "vm: reject scalar CLI and between-file assignments to array names" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/arr_f1.txt", std.slice.to_vec("one\n"))?
-        std.sys.Fs.write("/arr_f2.txt", std.slice.to_vec("two\n"))?
+        std.sys.Fs.write("/arr_f1.txt", "one\n")?
+        std.sys.Fs.write("/arr_f2.txt", "two\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("BEGIN { a[1] = 2 } { print $0 } END { print a[1] }"),
             vt_bytes("/arr_f1.txt"),
@@ -1441,8 +1441,8 @@ test "vm: reject scalar CLI and between-file assignments to array names" {
         std.sys.MemFs, std.sys.Stdio.Capture,
         std.sys.Env.Test, std.sys.Clock.Fixed, std.sys.Process.Test, std.sys.Random.Fixed,
     } {
-        std.sys.Fs.write("/scl_f1.txt", std.slice.to_vec("one\n"))?
-        std.sys.Fs.write("/scl_f2.txt", std.slice.to_vec("two\n"))?
+        std.sys.Fs.write("/scl_f1.txt", "one\n")?
+        std.sys.Fs.write("/scl_f2.txt", "two\n")?
         let raw: Vec<std.bytes.Bytes> = [
             vt_bytes("-v"),
             vt_bytes("s=first"),

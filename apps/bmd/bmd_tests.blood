@@ -521,7 +521,7 @@ priv layer ProbeFs: std.sys.Fs needs { std.sim.Disk, ProbeCtrl } {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.read(path)? } }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.read_into(path, mut into)? } }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { provide { std.sys.SimFs } { std.sys.Fs.read_text(path)? } }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.write(path, bytes)? } }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.write(path, bytes)? } }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.list(dir)? } }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.stat(path)? } }
     fn stat_fd(fd: std.os.Fd) -> std.sys.Stat fails { std.sys.IoError } {
@@ -577,7 +577,7 @@ priv layer ProbeFs: std.sys.Fs needs { std.sim.Disk, ProbeCtrl } {
         provide { std.sys.SimFs } { std.sys.Fs.open_mode_os(path, how, mode)? }
     }
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.read_into_os(path, mut into)? } }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.write_os(path, bytes)? } }
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.write_os(path, bytes)? } }
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.stat_os(path)? } }
     fn stat_follow_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.stat_follow_os(path)? } }
     fn exists_os(path: std.path.OsPath) -> bool fails { std.sys.IoError } { provide { std.sys.SimFs } { std.sys.Fs.exists_os(path)? } }

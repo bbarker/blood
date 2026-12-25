@@ -857,7 +857,7 @@ test "sql.sqlite.Open does not retry non-Busy errors or caller body failures" {
         assert e_nospc == .Some(.Internal) && s_nospc.wal_creates == 1 && s_nospc.mkdirs == 1
         assert s_nospc.opens == s_nospc.closes
 
-        std.sys.Fs.write("/bad.db", Vec.filled(4096, 0x5A))?
+        std.sys.Fs.write("/bad.db", Vec.filled(4096, 0x5Au8))?
         let (e_bad, s_bad) = probe_open_err("/bad.db", 5_000, .None)
         assert e_bad == .Some(.Internal) && s_bad.rw_opens == 1
         assert s_bad.opens > 0 && s_bad.opens == s_bad.closes

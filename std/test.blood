@@ -19,7 +19,7 @@ pub layer std.sys.Fs.Empty: std.sys.Fs {
         let kind: std.sys.IoKind = if std.path.is_root(path) { std.sys.IoKind.IsDir } else { std.sys.IoKind.NotFound };
         fail std.sys.io(kind, path)
     }
-    fn write(path: str, bytes: std.Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         fail std.sys.io(std.sys.IoKind.Denied, path)
     }
     fn list(dir: str) -> std.Vec<std.sys.DirEntry> fails { std.sys.IoError } {
@@ -127,7 +127,7 @@ pub layer std.sys.Fs.Empty: std.sys.Fs {
         let kind: std.sys.IoKind = if std.path.is_root(k) { std.sys.IoKind.IsDir } else { std.sys.IoKind.NotFound };
         fail std.sys.io(kind, path.display_safe())
     }
-    fn write_os(path: std.path.OsPath, _bytes: std.Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } {
         let _ = std.sys.os_path_vkey(path)?;
         fail std.sys.io(std.sys.IoKind.Denied, path.display_safe())
     }

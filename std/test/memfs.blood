@@ -30,7 +30,7 @@ pub fn MemFs.read_text(fs: MemFs, path: str) -> str fails { std.sys.IoError, std
     std.sim.mem_tree_read_text(fs.tree, path)?
 }
 
-pub fn MemFs.write(mut fs: MemFs, path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+pub fn MemFs.write(mut fs: MemFs, path: str, bytes: [u8]) fails { std.sys.IoError } {
     std.sim.mem_tree_write(mut fs.tree, path, bytes)?
 }
 
@@ -141,7 +141,7 @@ pub layer std.sys.MemFs(): std.sys.Fs, std.sys.VolumeSwap {
     fn read(path: str) -> Vec<u8> fails { std.sys.IoError } { memfs_locked_read(fs, path)? }
     fn read_into(path: str, mut into: std.bytes.Bytes) fails { std.sys.IoError } { memfs_locked_read_into(fs, path, mut into)? }
     fn read_text(path: str) -> str fails { std.sys.IoError, std.Malformed } { std.sim.mem_tree_text(memfs_locked_read(fs, path)?)? }
-    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } { memfs_locked_write(fs, path, bytes)? }
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } { memfs_locked_write(fs, path, bytes)? }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } { memfs_locked_list(fs, dir)? }
     fn stat(path: str) -> std.sys.Stat fails { std.sys.IoError } { memfs_locked_stat(fs, path)? }
     fn remove(path: str) fails { std.sys.IoError } { memfs_locked_remove(fs, path)? }
@@ -173,7 +173,7 @@ pub layer std.sys.MemFs(): std.sys.Fs, std.sys.VolumeSwap {
         let k: str = std.sys.os_path_vkey(path)?;
         try { memfs_locked_read_into(fs, k, mut into)? } catch { e => fail e.with_path(path.display_safe()) }
     }
-    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         let k: str = std.sys.os_path_vkey(path)?;
         try { memfs_locked_write(fs, k, bytes)? } catch { e => fail e.with_path(path.display_safe()) }
     }
@@ -317,7 +317,7 @@ priv fn memfs_box_prune(mut m: MemFsBox) {
     }
 }
 
-priv fn memfs_locked_write(fs: std.sync.Shared<std.sync.Mutex<MemFsBox>>, path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+priv fn memfs_locked_write(fs: std.sync.Shared<std.sync.Mutex<MemFsBox>>, path: str, bytes: [u8]) fails { std.sys.IoError } {
     let got: Result<(), std.sys.IoError> = Result<(), std.sys.IoError>.Err(memfs_unlocked());
     std.sync.Shared.with_mutex<MemFsBox, ()>(fs, |mut m: MemFsBox| {
         got = try {
@@ -860,7 +860,7 @@ priv fn memfs_locked_link(fs: std.sync.Shared<std.sync.Mutex<MemFsBox>>, from: s
                 if !m.files_by_id.contains(src_id) {
                     m.files_by_id.insert(src_id, std.bytes.Bytes.from_vec(m.tree.files.replace(f.clone(), Vec.new()) ?? Vec.new()));
                 };
-                std.sim.mem_tree_write(mut m.tree, to, Vec.new())?;
+                std.sim.mem_tree_write(mut m.tree, to, [])?;
             } else {
                 let target: str = m.tree.links.get_cloned(f) ?? "";
                 std.sim.mem_tree_symlink(mut m.tree, to, target)?;

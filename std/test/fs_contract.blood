@@ -56,7 +56,7 @@ pub fn std.r#test.verify_copy_contract(root: str) needs { std.sys.Fs, std.test.A
     let dir: str = fs_contract_dir(root, "copy")?
     let empty_in: str = fs_contract_at(dir, "empty")
     let empty_out: str = fs_contract_at(dir, "empty.out")
-    std.sys.Fs.write(empty_in, Vec.new())?
+    std.sys.Fs.write(empty_in, [])?
     std.test.assert_eq("copy: empty byte count", std.sys.Fs.copy_file(empty_in, empty_out)?, 0u64)
     std.test.assert_eq("copy: empty target length", std.sys.Fs.read(empty_out)?.len(), 0u64)
     std.test.assert_msg(std.sys.Fs.stat(empty_out)?.kind is std.sys.FileKind.File, "copy: empty target is a file")
@@ -232,6 +232,35 @@ priv fn fs_contract_lock_err(fd: std.os.Fd, how: std.os.FlockMode) -> Option<std
     } catch {
         e => Option.Some(e),
     }
+}
+
+/// `Fs.write` and `Fs.write_os` borrow their bytes: a `Vec`, part of one, a fixed array, a
+/// `std.bytes.Bytes` and a `str` all go in without a copy into a new `Vec` first.
+pub fn std.r#test.verify_write_contract(root: str) needs { std.sys.Fs, std.test.Asserts } fails { std.sys.IoError } {
+    let dir: str = fs_contract_dir(root, "write")?
+    let p: str = fs_contract_at(dir, "out.bin")
+    let os: std.path.OsPath = std.path.OsPath.from_str(p)
+    let owned: Vec<u8> = [1u8, 2u8, 3u8, 4u8]
+    let fixed: [u8; 2] = [7u8, 8u8]
+    let buffer: std.bytes.Bytes = std.bytes.Bytes.new()
+    buffer.push_str("buffer")
+
+    std.sys.Fs.write(p, owned)?
+    std.test.assert_msg(std.sys.Fs.read(p)? == owned, "write: a whole Vec")
+    std.sys.Fs.write(p, owned[1..3])?
+    std.test.assert_msg(std.sys.Fs.read(p)? == [2u8, 3u8], "write: part of a Vec")
+    std.sys.Fs.write(p, fixed)?
+    std.test.assert_msg(std.sys.Fs.read(p)? == [7u8, 8u8], "write: a fixed array")
+    std.sys.Fs.write(p, buffer)?
+    std.test.assert_msg(std.sys.Fs.read(p)? == std.bytes.of_str("buffer"), "write: a byte buffer")
+    std.sys.Fs.write(p, "text")?
+    std.test.assert_msg(std.sys.Fs.read(p)? == std.bytes.of_str("text"), "write: a str")
+    std.sys.write_text(p, "more text")?
+    std.test.assert_msg(std.sys.Fs.read(p)? == std.bytes.of_str("more text"), "write_text: a str")
+    std.sys.Fs.write_os(os, owned[2..4])?
+    std.test.assert_msg(std.sys.Fs.read(p)? == [3u8, 4u8], "write_os: part of a Vec")
+    std.sys.Fs.write_os(os, "")?
+    std.test.assert_msg(std.sys.Fs.read(p)?.is_empty(), "write_os: nothing")
 }
 
 /// `Fs.lock` answers `EBADF` for a read-only descriptor's exclusive range, `Invalid` for an empty

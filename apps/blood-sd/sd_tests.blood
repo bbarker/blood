@@ -355,7 +355,7 @@ priv layer SpecialDeviceFs: std.sys.Fs {
     fn read(_path: str) -> std.Vec<u8> fails { std.sys.IoError } { std.Vec.new<u8>() }
     fn read_into(_path: str, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { () }
     fn read_text(_path: str) -> str fails { std.sys.IoError, std.Malformed } { "" }
-    fn write(path: str, _bytes: std.Vec<u8>) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, path) }
+    fn write(path: str, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, path) }
     fn list(dir: str) -> std.Vec<std.sys.DirEntry> fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.NotDir, dir) }
     fn stat(_path: str) -> std.sys.Stat fails { std.sys.IoError } {
         std.sys.Stat { kind: std.sys.FileKind.Other, len: 0u64, modified: std.time.Timestamp { ns: 0i64 }, inode: 0u64 }
@@ -385,7 +385,7 @@ priv layer SpecialDeviceFs: std.sys.Fs {
     fn close(move fd: std.os.Fd) fails { std.sys.IoError } { let _ = std.os.into_raw(move fd); () }
     fn open_mode_os(path: std.path.OsPath, _how: std.sys.OpenHow, _mode: u32) -> std.os.Fd fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, path.display_safe()) }
     fn read_into_os(_path: std.path.OsPath, mut _into: std.bytes.Bytes) fails { std.sys.IoError } { () }
-    fn write_os(path: std.path.OsPath, _bytes: std.Vec<u8>) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, path.display_safe()) }
+    fn write_os(path: std.path.OsPath, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io(std.sys.IoKind.Denied, path.display_safe()) }
     fn stat_os(_path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
         std.sys.Stat { kind: std.sys.FileKind.Other, len: 0u64, modified: std.time.Timestamp { ns: 0i64 }, inode: 0u64 }
     }

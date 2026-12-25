@@ -791,6 +791,7 @@ test "SimFs tape-driven faults and crash replay identically from recorded draws"
 test "P1-2: SimFs Fs.write_atomic stays pure, deterministic, and VM-runnable" (seed: u64) {
     let b: u8 = (seed & 0xFFu64).to_u8();
     provide { std.sim.SimDisk, std.sys.SimFs } {
+        std.test.verify_write_contract("")?
         std.test.verify_write_atomic_contract("")?
         assert std.sys.Fs.temp_seed("a") == (0, 0u64);
         std.sys.Fs.make_dir_all("/w")?;

@@ -565,13 +565,13 @@ priv fn run_cli_in_fs(args: [str]) -> (u8, str, str) needs { std.sys.Fs } {
 
 test "CLI program spans report local EOF lines for single- and multi-part -e/-f inputs" {
     provide { std.sys.MemFs } {
-        std.sys.Fs.write("/begin_no_nl.awk", std.slice.to_vec("BEGIN"))?
-        std.sys.Fs.write("/begin_nl.awk", std.slice.to_vec("BEGIN\n"))?
-        std.sys.Fs.write("/ok_no_nl.awk", std.slice.to_vec("BEGIN { print 1 }"))?
-        std.sys.Fs.write("/ok_nl.awk", std.slice.to_vec("BEGIN { print 1 }\n# note\n"))?
-        std.sys.Fs.write("/end_no_nl.awk", std.slice.to_vec("END"))?
-        std.sys.Fs.write("/end_nl.awk", std.slice.to_vec("END\n"))?
-        std.sys.Fs.write("/end_two.awk", std.slice.to_vec("END {\n  @"))?
+        std.sys.Fs.write("/begin_no_nl.awk", "BEGIN")?
+        std.sys.Fs.write("/begin_nl.awk", "BEGIN\n")?
+        std.sys.Fs.write("/ok_no_nl.awk", "BEGIN { print 1 }")?
+        std.sys.Fs.write("/ok_nl.awk", "BEGIN { print 1 }\n# note\n")?
+        std.sys.Fs.write("/end_no_nl.awk", "END")?
+        std.sys.Fs.write("/end_nl.awk", "END\n")?
+        std.sys.Fs.write("/end_two.awk", "END {\n  @")?
 
         // Single -f with and without trailing newline matches single -e.
         let (c1, _, e1) = run_cli_in_fs(["-f", "/begin_no_nl.awk"])

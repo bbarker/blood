@@ -141,7 +141,7 @@ pub shareable service std.sys.Fs default std.sys.SystemFs {
     /// [[std.sys.Fs.open]] (or [[std.sys.Fs.open_mode_os]]) with [[std.sys.Fs.write_all]] streams
     /// directly without temporary files or `fsync`. Use [[std.sys.Fs.write_durable]] for explicit
     /// [[std.os.SyncMode]] control.
-    fn write(path: str, bytes: std.Vec<u8>) fails { std.sys.IoError };
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError };
     /// What `dir` holds, without `.`, `..` or names that aren't UTF-8. [[std.sys.SystemFs]] sorts it
     /// by name.
     fn list(dir: str) -> std.Vec<std.sys.DirEntry> fails { std.sys.IoError };
@@ -233,7 +233,7 @@ pub shareable service std.sys.Fs default std.sys.SystemFs {
     /// Appends the whole file at lossless `OsPath` `path` to `into`.
     fn read_into_os(path: std.path.OsPath, mut into: std.bytes.Bytes) fails { std.sys.IoError };
     /// Durably writes `bytes` to lossless `OsPath` `path` (`save_atomic`).
-    fn write_os(path: std.path.OsPath, bytes: std.Vec<u8>) fails { std.sys.IoError };
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError };
     /// Metadata for lossless `OsPath` `path` itself without following a final symbolic link (`lstat`).
     fn stat_os(path: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError };
     /// Metadata for lossless `OsPath` `path` following symbolic links (`stat`).
@@ -526,7 +526,7 @@ pub layer std.sys.SystemFs: std.sys.Fs {
         }
         std.bytes.Bytes.into_str(move b)?
     }
-    fn write(path: str, bytes: std.Vec<u8>) fails { std.sys.IoError } {
+    fn write(path: str, bytes: [u8]) fails { std.sys.IoError } {
         {
             let tok = fs_enter_blocking();
             defer std.rt.exit_blocking(tok);
@@ -852,11 +852,11 @@ pub layer std.sys.SystemFs: std.sys.Fs {
             std.os.Errno { code } => fail std.sys.io_of(code, path.display_safe()),
         }
     }
-    fn write_os(path: std.path.OsPath, bytes: std.Vec<u8>) fails { std.sys.IoError } {
+    fn write_os(path: std.path.OsPath, bytes: [u8]) fails { std.sys.IoError } {
         let tok = fs_enter_blocking();
         defer std.rt.exit_blocking(tok);
         try {
-            provide { std.os.Libc } { std.os.save_atomic_bytes(path.view_of(), bytes.view_of())? }
+            provide { std.os.Libc } { std.os.save_atomic_bytes(path.view_of(), bytes)? }
         } catch {
             std.os.Errno { code } => fail std.sys.io_of(code, path.display_safe()),
         }
@@ -1846,9 +1846,7 @@ pub fn std.sys.Fs.copy_file(from: str, to: str) -> u64 needs { std.sys.Fs } fail
 }
 /// Atomically writes UTF-8 `text` to `path` through `std.sys.Fs.write`.
 pub fn std.sys.write_text(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let bytes: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len);
-    bytes.push_str(text);
-    std.sys.Fs.write(path, std.bytes.Bytes.into_vec(move bytes))?
+    std.sys.Fs.write(path, text)?
 }
 
 /// POSIX file mode bitmask (`0o7777`: setuid, setgid, sticky, and rwxrwxrwx permissions).
