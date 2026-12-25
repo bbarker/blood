@@ -388,7 +388,7 @@ remain non-overloadable built-ins, and there is no `as` cast: write `x.to_u64()`
 caveats:
 - `if x is .Some(v) && cond` binds `v` in `cond` and the true branch, so keep `is` on the left of `&&`.
 - Negated `||` patterns that try to bind a payload are rejected.
-- `if mut ... is ...` is unsupported.
+- `if mut ... is ...` is unsupported, and `v` is a copy: change the value inside an `Option` with `slot.modify { v => v.n += 1 }`, which returns whether there was one.
 - For `Option<linear T>`, `if expr is .Some(v)` and `while expr is .Some(v)` move fresh temporaries when unmatched variants carry no linear obligation, while `if x is .Some(v)` on a named local borrows unless you write `if move x is .Some(v)`. `let .Some(v) = x else { ... }` consumes an owned local (and fresh temporaries in `v0.0.13`+); nested linear payloads such as `Option<Option<Fd>>` still need `match move x`.
 
 A `match` must cover every case (a wildcard can cover the rest); a `@derive(Eq, Ord)` enum compares tags first.

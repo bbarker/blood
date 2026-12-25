@@ -137,7 +137,7 @@ test "pattern mut bindings emit dedicated copy/value diagnostic while r#mut fiel
                 _ => "",
             }
         }
-        assert msg == "pattern bindings cannot be marked `mut`: leave it out, or write `for x in mut xs` to change a loop's elements. `match` and `is` can't change what they look at: assign a new value, as in `c.state = .Some(n + 1)`, or take it out with `match move` and put one back in every arm"
+        assert msg == "pattern bindings cannot be marked `mut`: leave it out, or write `for x in mut xs` to change a loop's elements. `match` and `is` can't change what they look at: assign a new value, as in `c.state = .Some(n + 1)`, change an `Option` with `c.state.modify { n => n += 1 }`, or take the value out with `match move` and put one back in every arm"
     }
 
     // Using `mut` as a struct field declaration or `field: pat` selector still suggests `r#mut`.

@@ -120,7 +120,7 @@ test "ownership keywords need an escape when used as names" {
 }
 
 test "mut before an expression says where it goes and how to change a matched value" {
-    let advice = "`mut` can't start this expression: it goes before a parameter, an argument (`f(mut x)`) or a loop's list (`for x in mut xs`). Elsewhere, change the value itself, as in `c.n += 1` or `v.push(1)`. `match` and `is` can't change what they look at: assign a new value, as in `c.state = .Some(n + 1)`, or take it out with `match move` and put one back in every arm. To name something `mut`, use `r#mut`"
+    let advice = "`mut` can't start this expression: it goes before a parameter, an argument (`f(mut x)`) or a loop's list (`for x in mut xs`). Elsewhere, change the value itself, as in `c.n += 1` or `v.push(1)`. `match` and `is` can't change what they look at: assign a new value, as in `c.state = .Some(n + 1)`, change an `Option` with `c.state.modify { n => n += 1 }`, or take the value out with `match move` and put one back in every arm. To name something `mut`, use `r#mut`"
     for body in [
         "match mut c.state { .Some(n) => n += 1, .None => () }",
         "match (mut c.state) { _ => () }",
