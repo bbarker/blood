@@ -52,6 +52,22 @@ test "access groups keep repeated loans at one escape site and isolate unrelated
     assert borrows.len() == 1 && borrows[0].role == "borrowed"
 }
 
+/// Every arm of `match k { 0 => l.patch(mut r, r.next()), _ => l.patch(mut r, r.next()) }` is refused.
+/// One headline for both named only the last arm, and listed the other arm's borrow under it.
+test "each live view has its own headline with its own borrow" {
+    let live = [blood.Diag {
+        code: .LiveView, site: .Expr { id: 10 + arm },
+        args: [blood.DiagArg.Word { text: "borrow_expr" }, blood.DiagArg.Num { n: arm.to_u64() }],
+    } for arm: u32 in 0..2]
+    let moved = blood.Diag { code: .UseAfterMove, site: .Expr { id: 20 }, args: [] }
+    let groups = diagnostic_groups(blood.drive_core.Fault.rejected(.Access, "f", [live[0].clone(), moved, live[1].clone(), live[0].clone()]))
+    assert groups.len() == 3
+    for (at, arm) in [(0u64, 0u32), (2u64, 1u32)] {
+        let borrows = fault_causal_spans(groups[at].why, .None)
+        assert borrows.len() == 1 && borrows[0].site is .Expr { id } && id == arm
+    }
+}
+
 test "causal span dedup keeps first occurrence order and distinguishes every site variant" {
     let spans: Vec<CausalSpan> = [
         CausalSpan { role: "borrowed", message: "borrowed here", site: blood.Site.Expr { id: 1u32 } },
