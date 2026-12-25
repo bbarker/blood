@@ -319,3 +319,74 @@ test "qv2_refusal sorts rejected faults by source location across TTY, compact, 
     assert query_json.text.contains("\"error\":\"host_refused\"")
     assert query_json.text.contains("\"message\":\"import: source was superseded by a newer owner\"")
 }
+
+test "a run that would have checked the code says so after its load errors, in every format" {
+    let src = "namespace repro\nfn f() -> u64 { missing }\n"
+    let capture = QueryCapture { delta: lf_delta([lf_unit("src/a.blood", src)]), faults: [], digests: [blood_core.ContentDigest.zero()], omitted: Set.new() }
+    let fault = ImportFault.Rejected([lf_text_fault("src/a.blood", blood.Code.UnboundName, "M_A", 32u32, 39u32)])
+    let req = lf_test_request()
+    let pin = lf_test_fence()
+    let last = "\nnote: $CHECKS_SKIPPED\n"
+
+    let compact = qv2_refusal_for(fault, pin, mut capture, req, .Compact, .Default, .None)
+    assert compact.code == 1u8 && compact.text.contains("M_A") && compact.text.ends_with(last)
+    let tty = qv2_refusal_for(fault, pin, mut capture, req, .Tty, .Default, .None)
+    assert tty.text.ends_with(last) && (tty.compact_text ?? "").ends_with(last)
+    assert tty.doc is .Some(.Frames { footer_count, footer_note, .. }) && footer_count == 1u64 && footer_note == CHECKS_SKIPPED
+    let json = qv2_refusal_for(fault, pin, mut capture, req, .Json, .Default, .None)
+    let report = std.json.decode<V2Report>(std.text.trim(json.text))?
+    assert json.code == 1u8 && !report.ok && report.note == CHECKS_SKIPPED
+    // It is no error of its own, so it does not count as one.
+    assert report.diagnostics.len() == 1u64 && report.diagnostics[0].contains("M_A")
+
+    // It follows the root-cause line when that has something to say, and a duplicate gets it too.
+    let folded = ImportFault.Rejected([
+        lf_parse_fault("src/a.blood", blood.Code.Syntax, "P_A"),
+        qv2_fault_code("src/b.blood", blood.Code.UnboundName, "U_B"),
+    ])
+    let both = qv2_refusal_for(folded, pin, mut capture, req, .Tty, .Default, .None)
+    assert both.text.contains("root cause: 1 file failed to parse") && both.text.ends_with(last)
+    assert both.doc is .Some(.Frames { footer_note, .. }) && footer_note.starts_with("root cause: ") && footer_note.ends_with("; $CHECKS_SKIPPED")
+
+    // `show`, `map` and the other readers check nothing, so they have nothing to say.
+    assert !qv2_refusal(fault, pin, capture, req, .Compact).text.contains("note:")
+    let read = std.json.decode<V2Report>(std.text.trim(qv2_refusal(fault, pin, capture, req, .Json).text))?
+    assert read.note == ""
+}
+
+test "check and load name the checks that a load error skipped, and show does not" {
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
+        blood.dev_x64.enable_test_host_override()
+        let dir = std.os.temp_dir(sse_tmp(), "b2-checks-skipped")?
+        defer { std.os.remove_all(dir) ?? () }
+        let root = "$dir/app"
+        std.os.mkdir_all(root)?
+        std.sys.Fs.write("$root/package.blood", std.bytes.of_str("Package { name: \"app\", version: \"0.1.0\" }\n"))?
+        std.sys.Fs.write("$root/a.blood", std.bytes.of_str("namespace app\nfn broken() -> i32 { missing_name }\n"))?
+        std.sys.Fs.write("$root/b.blood", std.bytes.of_str("namespace app\nfn wrong_type() -> i32 { \"text\" }\n"))?
+        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 1, b: 2, c: 3, d: 4 }, "")?
+        let lib = QueryStd {}
+        let prof = blood.drive_core.RunProfile.off()
+        let inv = CliInvocation { db: "$dir/db", branch: "main", format: .Compact, errors: .All, cmd: .Check { names: [] } }
+
+        let check = qv2_run(inv, root, mut lib, id, mut prof)?
+        assert check.code == 1u8 && check.text.contains("missing_name") && !check.text.contains("wrong_type")
+        assert check.text.ends_with("note: $CHECKS_SKIPPED\n")
+        let scoped = qv2_run(CliInvocation { cmd: .Check { names: ["b.blood"] }, ..inv.clone() }, root, mut lib, id, mut prof)?
+        assert scoped.code == 1u8 && scoped.text.ends_with("note: $CHECKS_SKIPPED\n")
+        let load = qv2_run(CliInvocation { cmd: .Load { dir: ".", mode: .Full }, ..inv.clone() }, root, mut lib, id, mut prof)?
+        assert load.code == 1u8 && load.text.ends_with("note: $CHECKS_SKIPPED\n")
+        let json = qv2_run(CliInvocation { format: .Json, ..inv.clone() }, root, mut lib, id, mut prof)?
+        let report = std.json.decode<V2Report>(std.text.trim(json.text))?
+        assert report.note == CHECKS_SKIPPED && report.diagnostics.len() == 1u64
+
+        // A reader checks nothing, so it left nothing out.
+        let shown = qv2_read_run(CliInvocation { cmd: .Show { names: ["app.wrong_type"], mode: .Sig }, ..inv.clone() }, root, mut lib, id, mut prof)
+        assert shown.code != 0u8 && !shown.text.contains(CHECKS_SKIPPED)
+
+        // Once the code loads, the type error is reported and there is no notice.
+        std.sys.Fs.write("$root/a.blood", std.bytes.of_str("namespace app\nfn broken() -> i32 { 1 }\n"))?
+        let fixed = qv2_run(inv, root, mut lib, id, mut prof)?
+        assert fixed.code == 1u8 && fixed.text.contains("wrong_type") && !fixed.text.contains(CHECKS_SKIPPED)
+    }
+}
