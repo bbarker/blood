@@ -1,0 +1,69 @@
+/// Tests for `impl std.Json` on fixed arrays in `std/json.blood`: exact text, exact length, and
+/// nesting inside `Vec`, `Option`, tuples, other arrays and derived structs.
+namespace std.json.array_tests;
+
+@derive(Copy, std.Json, std.Eq)
+priv struct Point {
+    priv xyz: [f64; 3],
+    priv rgb: Option<[u32; 3]>,
+}
+
+@derive(std.Json, std.Eq)
+priv struct Mesh {
+    priv names: [str; 2],
+    priv edges: Vec<[u64; 2]>,
+    priv turn: [[i64; 2]; 2],
+    priv spans: [(u64, str); 2],
+}
+
+priv fn reads<T: std.Json>(text: str) -> bool {
+    try { let _: T = std.json.decode<T>(text)?; true } catch { std.json.Bad { .. } => false }
+}
+
+/// `[1,2,..]` with `n` numbers.
+priv fn numbers(n: u64) -> str {
+    let parts: Vec<str> = ["$i" for i in 1..n + 1]
+    "[${std.text.join(parts, ",")}]"
+}
+
+/// `T` reads a list of `n` numbers and writes the same text, and refuses one more or one fewer.
+priv fn exactly<T: std.Json>(n: u64) -> bool fails { std.json.Bad } {
+    let kept: T = std.json.decode<T>(numbers(n))?
+    std.json.encode(kept) == numbers(n) && !reads<T>(numbers(n - 1)) && !reads<T>(numbers(n + 1))
+}
+
+test "a fixed array is a JSON array of exactly its length" {
+    assert exactly<[u64; 1]>(1)? && exactly<[u64; 2]>(2)? && exactly<[u64; 3]>(3)? && exactly<[u64; 4]>(4)?
+    assert exactly<[u64; 6]>(6)? && exactly<[u64; 8]>(8)? && exactly<[u64; 9]>(9)?
+    assert exactly<[u64; 12]>(12)? && exactly<[u64; 16]>(16)?
+}
+
+test "a refusal says where the array stops fitting" {
+    for (text, at, expected) in [("7", 0u64, "a list"), ("[1]", 2, "`,`"), ("[1,2,3]", 4, "`]`"), ("[1,\"a\"]", 3, "u64"), ("[1,2", 4, "`]`")] {
+        let (seen_at, seen) = try { let _ = std.json.decode<[u64; 2]>(text)?; (99u64, "accepted") } catch { e => (e.at, e.expected.clone()) }
+        assert seen_at == at && seen == expected
+    }
+}
+
+test "fixed arrays work as members, in options, lists and tuples, and inside each other" {
+    let p = Point { xyz: [1.0, 2.5, -3.0], rgb: .Some([10, 20, 30]) }
+    let text = std.json.encode(p)
+    assert std.json.decode<Point>(text)? == p
+    assert text.ends_with("\"rgb\":[10,20,30]}")
+    assert std.json.decode<Point>("{\"xyz\":[1,2.5,-3]}")? == Point { xyz: [1.0, 2.5, -3.0], rgb: .None }
+    assert !reads<Point>("{\"xyz\":[1,2,3],\"rgb\":[10,20]}") && !reads<Point>("{\"xyz\":[1,2]}") && !reads<Point>("{\"rgb\":[1,2,3]}")
+
+    let m = Mesh { names: ["a", "b\"c"], edges: [[0, 1], [1, 2]], turn: [[0, -1], [1, 0]], spans: [(1, "x"), (2, "y")] }
+    let written = std.json.encode(m)
+    assert written == "{\"names\":[\"a\",\"b\\\"c\"],\"edges\":[[0,1],[1,2]],\"turn\":[[0,-1],[1,0]],\"spans\":[[1,\"x\"],[2,\"y\"]]}"
+    assert std.json.decode<Mesh>(written)? == m
+}
+
+test "a fixed array counts as one level of nesting" {
+    let deep = std.json.MAX_DEPTH - 1
+    let text = "${"[".repeat(deep)}[1,2]"
+    let at = deep
+    assert std.Json.from_json_at<[u64; 2]>(text, mut at, deep)? == [1, 2] && at == deep + 5
+    at = deep
+    assert try { let _ = std.Json.from_json_at<[u64; 2]>(text, mut at, deep + 1)?; false } catch { e => e.found is .OpenList }
+}
