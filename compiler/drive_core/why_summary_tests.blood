@@ -43,6 +43,14 @@ test "ownership clauses spell real param and local names, guard shifted slots, a
     }
     let lv_text = ws_message_pres(lv, pres.clone())
     assert lv_text.contains("cannot mutate or move `record` while view `key` borrows it (borrowed at expr 2)")
+    let argument = blood.Diag {
+        code: blood.Code.LiveView, site: blood.Site.Expr { id: 4u32 },
+        args: [
+            blood.DiagArg.Word { text: "local" }, blood.DiagArg.Num { n: 0 },
+            blood.DiagArg.Word { text: "mut_arg" }, blood.DiagArg.Num { n: 1 },
+        ],
+    }
+    assert ws_message_pres(argument, pres).contains("cannot use `record` here: an earlier `mut` argument holds it until this call runs — work this argument out before the call (`let n = ...`)")
 
     let uam_syn = blood.Diag {
         code: blood.Code.UseAfterMove, site: blood.Site.Expr { id: 4u32 },

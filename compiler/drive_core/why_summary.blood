@@ -669,6 +669,8 @@ priv struct AccessCause {
     arg_a: Option<u64> = Option<u64>.None
     arg_b: Option<u64> = Option<u64>.None
     exit_row: Option<u64> = Option<u64>.None
+    /// The loan is an earlier `mut` argument of the call that this argument belongs to.
+    mut_arg: bool = false
     /// The `for` binder whose element a kept view borrows.
     binder: Option<u64> = Option<u64>.None
 }
@@ -721,6 +723,7 @@ pub fn decode_access_cause(d: blood.Diag) -> AccessCause {
             else if tag == "lender" { c.lender = Option<u64>.Some(val) }
             else if tag == "param" { c.param = Option<u64>.Some(val) }
             else if tag == "storable_param" { c.storable_param = Option<u64>.Some(val) }
+            else if tag == "mut_arg" { c.mut_arg = val != 0 }
             else if tag == "borrow_expr" { c.borrow_expr = Option<u32>.Some(val.to_u32()) }
             else if tag == "move_expr" { c.move_expr = Option<u32>.Some(val.to_u32()) }
             else if tag == "bind_expr" { c.bind_expr = Option<u32>.Some(val.to_u32()) }
@@ -831,6 +834,8 @@ priv fn access_causal_clause(d: blood.Diag, pres: Option<blood.Presentation>) ->
                 let o = cause_local_word(c, loc, pres)
                 let v = cause_local_word(c, vw, pres)
                 Option<str>.Some("cannot mutate or move $o while view $v borrows it${at_expr_note("borrowed", c.borrow_expr)} — finish using $v first or `.clone()` it")
+            } else if c.local is Option.Some(loc) && c.mut_arg {
+                Option<str>.Some("cannot use ${cause_local_word(c, loc, pres)} here: an earlier `mut` argument holds it until this call runs — work this argument out before the call (`let n = ...`)")
             } else if c.local is Option.Some(loc) {
                 Option<str>.Some("cannot mutate or move ${cause_local_word(c, loc, pres)} while a view of it is still live — finish the view or `.clone()` it")
             } else { Option<str>.None }

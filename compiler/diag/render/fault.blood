@@ -98,21 +98,27 @@ priv fn dedup_causal_spans(move spans: Vec<CausalSpan>) -> Vec<CausalSpan> {
     out
 }
 
-/// An access fault belongs to one definition, but each escape site needs its own
-/// headline and hint. Keep all loans at the same site together for causal dedup,
-/// and leave the remaining diagnostics in their original group.
+/// Whether an access diagnostic needs a headline of its own for each site: a view that escapes,
+/// or a use of a place that is still lent.
+@inline
+priv fn diag_headed_by_site(d: blood.Diag) -> bool { d.code is .ViewEscapes | .LiveView }
+
+/// An access fault belongs to one definition, but each escape or live view needs its own
+/// headline and hint: one headline for several would list the loans of all of them. Keep all
+/// loans at the same site together for causal dedup, and leave the remaining diagnostics in
+/// their original group.
 pub fn diagnostic_groups(move fault: blood.drive_core.Fault) -> Vec<blood.drive_core.Fault> {
     let blood.drive_core.Fault { stage, item, why } = move fault
     let diags = match move why {
         .Rejected { diags } if stage is .Access && diags.len() > 1 => diags
         other => return [blood.drive_core.Fault { stage, item, why: other }]
     }
-    if !diags.any(|d| d.code is .ViewEscapes) {
+    if !diags.any({ d => diag_headed_by_site(d) }) {
         return [blood.drive_core.Fault { stage, item, why: .Rejected { diags } }]
     }
     let groups = Map.new<CausalSpanKey, Vec<blood.Diag>>()
     for d in move diags {
-        let key = if d.code is .ViewEscapes {
+        let key = if diag_headed_by_site(d) {
             causal_span_key(d.site, blood.code_name(d.code))
         } else {
             causal_span_key(.Whole, "")
