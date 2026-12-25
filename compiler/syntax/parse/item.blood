@@ -325,6 +325,36 @@ priv fn item_test_body(mut c: ParseCursor, mut tree: Surface) -> SurfaceExprId f
     }
 }
 
+/// `: T = value` of a constant. `[T; _]` as its type takes the length from the list in `value`, so
+/// nothing after the parser sees an open length.
+priv fn item_const(mut c: ParseCursor, mut tree: Surface) -> SurfaceItemKind fails { Rejected } {
+    expect_punct(mut c, Punct.Colon)?
+    c.count_len = true
+    let ty = parse_type(mut c, mut tree)?
+    c.count_len = false
+    expect_punct(mut c, Punct.Assign)?
+    let value = parse_expr(mut c, mut tree)?
+    if std.mem.replace(mut c.counted_at, .None) is .Some(at) {
+        let len = const_list_len(tree, value)
+        if tree.types[ty.index()].kind is SurfaceTypeKind.Array { elem, .. } && len is .Some(n) {
+            tree.types[ty.index()].kind = SurfaceTypeKind.Array { elem, len: n }
+        } else {
+            fail parse_gap(at, "`_` as a length counts the items of the constant's own list, as in `const XS: [u8; _] = [1, 2]`: write the length as a number here")
+        }
+    }
+    item_end(mut c, "end of const declaration")?
+    SurfaceItemKind.Const { ty, value }
+}
+
+/// How many items a list has as written, or nothing for any other expression.
+priv fn const_list_len(tree: Surface, value: SurfaceExprId) -> Option<u32> {
+    match tree.exprs[value.index()].kind {
+        SurfaceExprKind.List { items } => if items.any(|x| tree.exprs[x.index()].kind is SurfaceExprKind.SpliceList) { .None } else { .Some(items.len().to_u32()) }
+        SurfaceExprKind.Repeat { len, .. } => .Some(len)
+        _ => .None
+    }
+}
+
 /// Surface children index shared arenas. Dispatch before parsing a name so that an unknown item fails at its keyword.
 pub fn parse_item(mut c: ParseCursor, mut tree: Surface) fails { Rejected } {
     let item_lo = peek_lo(c)
@@ -351,14 +381,7 @@ pub fn parse_item(mut c: ParseCursor, mut tree: Surface) fails { Rejected } {
         let kind = match kw_kind {
         Tok.Keyword { k: Keyword.Struct } => { generics = parse_generics_with(mut c, mut tree, true)?; SurfaceItemKind.Struct { fields: item_fields(mut c, mut tree)? } },
         Tok.Keyword { k: Keyword.Enum } => { generics = parse_generics_with(mut c, mut tree, true)?; item_enum(mut c, mut tree)? },
-        Tok.Keyword { k: Keyword.Const } => {
-            expect_punct(mut c, Punct.Colon)?;
-            let ty = parse_type(mut c, mut tree)?
-            expect_punct(mut c, Punct.Assign)?;
-            let value = parse_expr(mut c, mut tree)?
-            item_end(mut c, "end of const declaration")?
-            SurfaceItemKind.Const { ty, value }
-        },
+        Tok.Keyword { k: Keyword.Const } => item_const(mut c, mut tree)?,
         Tok.Keyword { k: Keyword.Test } | Tok.Context { k: ContextWord.Prop } => {
             let is_prop = kw_kind is Tok.Context { k: ContextWord.Prop }
             let params: Vec<SurfaceParam> = if at_punct(c, Punct.LParen) { item_param_list(mut c, mut tree, false, false, false)?.params } else { [] }

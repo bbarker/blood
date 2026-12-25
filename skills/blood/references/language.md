@@ -420,6 +420,7 @@ keeps the UTF-8 boundary check:
 
 ```blood
 const KEY: [u8; 3] = b":id"
+const NAMES: [str; _] = ["a", "b"]    // `_` counts the list; only in the type of a `const`
 assert hash_key(b":id") == 3 && hash_key(KEY) == 3
 let v: Vec<u8> = b":id"
 assert hash_key(v) == 3 && hash_key(v.view_of()[1..3]) == 2
