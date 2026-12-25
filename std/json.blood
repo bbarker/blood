@@ -929,7 +929,7 @@ impl<T: std.Json> std.Json for Option<T> {
     fn absent() -> Option<T> fails { std.json.Bad } { .None }
 }
 
-/// Reads the `[` that opens a tuple and returns the nesting depth of its parts.
+/// Reads the `[` that opens a tuple or a fixed array and returns the nesting depth of its parts.
 priv fn json_tuple_open(bytes: [u8], mut at: u64, depth: u64) -> u64 fails { std.json.Bad } {
     let start: u64 = std.json.skip_ws(bytes, at)
     if start >= bytes.len || bytes[start] != '[' { fail json_bad_at(bytes, mut at, start, "a list") }
@@ -938,14 +938,14 @@ priv fn json_tuple_open(bytes: [u8], mut at: u64, depth: u64) -> u64 fails { std
     depth + 1
 }
 
-/// Reads the `,` between two parts of a tuple. A list with too few parts fails here.
+/// Reads the `,` between two parts. A list with too few parts fails here.
 priv fn json_tuple_comma(bytes: [u8], mut at: u64) fails { std.json.Bad } {
     let p: u64 = std.json.skip_ws(bytes, at)
     if p >= bytes.len || bytes[p] != ',' { fail json_bad_punct_at(bytes, mut at, p, "`,`") }
     at = p + 1
 }
 
-/// Reads the `]` after a tuple's last part. A list with too many parts fails here.
+/// Reads the `]` after the last part. A list with too many parts fails here.
 priv fn json_tuple_close(bytes: [u8], mut at: u64) fails { std.json.Bad } {
     let p: u64 = std.json.skip_ws(bytes, at)
     if p >= bytes.len || bytes[p] != ']' { fail json_bad_punct_at(bytes, mut at, p, "`]`") }
@@ -1030,6 +1030,221 @@ impl<A: std.Json, B: std.Json, C: std.Json, D: std.Json> std.Json for (A, B, C, 
     }
     fn absent() -> (A, B, C, D) fails { std.json.Bad } {
         (std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?)
+    }
+}
+
+/// Writes the items of a fixed array.
+priv fn json_put_items<T: std.Json>(xs: [T], mut out: [u8], mut at: u64) {
+    json_put_byte(mut out, mut at, '[')
+    for i in 0..xs.len() {
+        if i > 0 { json_put_byte(mut out, mut at, ',') }
+        std.Json.to_json(xs[i], mut out, mut at)
+    }
+    json_put_byte(mut out, mut at, ']')
+}
+
+/// Reads an item of a fixed array that has another one before it.
+priv fn json_next_item<T: std.Json>(bytes: [u8], mut at: u64, depth: u64) -> T fails { std.json.Bad } {
+    json_tuple_comma(bytes, mut at)?
+    std.Json.from_json_at(bytes, mut at, depth)?
+}
+
+/// A fixed array of 1 to 4, 6, 8, 9, 12 or 16 items is a JSON array of exactly that length. An impl
+/// cannot be generic over a length, so these are the ones for points, colors, boxes and matrices.
+impl<T: std.Json> std.Json for [T; 1] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 1] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 1] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0]
+    }
+    fn absent() -> [T; 1] fails { std.json.Bad } {
+        [std.Json.absent()?]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 2] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 2] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 2] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1]
+    }
+    fn absent() -> [T; 2] fails { std.json.Bad } {
+        [std.Json.absent()?, std.Json.absent()?]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 3] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 3] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 3] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2]
+    }
+    fn absent() -> [T; 3] fails { std.json.Bad } {
+        [std.Json.absent()?, std.Json.absent()?, std.Json.absent()?]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 4] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 4] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 4] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3]
+    }
+    fn absent() -> [T; 4] fails { std.json.Bad } {
+        [std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 6] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 6] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 6] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        let x4: T = json_next_item(bytes, mut at, inner)?
+        let x5: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3, x4, x5]
+    }
+    fn absent() -> [T; 6] fails { std.json.Bad } {
+        [
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?,
+        ]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 8] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 8] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 8] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        let x4: T = json_next_item(bytes, mut at, inner)?
+        let x5: T = json_next_item(bytes, mut at, inner)?
+        let x6: T = json_next_item(bytes, mut at, inner)?
+        let x7: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3, x4, x5, x6, x7]
+    }
+    fn absent() -> [T; 8] fails { std.json.Bad } {
+        [
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+        ]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 9] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 9] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 9] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        let x4: T = json_next_item(bytes, mut at, inner)?
+        let x5: T = json_next_item(bytes, mut at, inner)?
+        let x6: T = json_next_item(bytes, mut at, inner)?
+        let x7: T = json_next_item(bytes, mut at, inner)?
+        let x8: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3, x4, x5, x6, x7, x8]
+    }
+    fn absent() -> [T; 9] fails { std.json.Bad } {
+        [
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?,
+        ]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 12] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 12] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 12] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        let x4: T = json_next_item(bytes, mut at, inner)?
+        let x5: T = json_next_item(bytes, mut at, inner)?
+        let x6: T = json_next_item(bytes, mut at, inner)?
+        let x7: T = json_next_item(bytes, mut at, inner)?
+        let x8: T = json_next_item(bytes, mut at, inner)?
+        let x9: T = json_next_item(bytes, mut at, inner)?
+        let x10: T = json_next_item(bytes, mut at, inner)?
+        let x11: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11]
+    }
+    fn absent() -> [T; 12] fails { std.json.Bad } {
+        [
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+        ]
+    }
+}
+
+impl<T: std.Json> std.Json for [T; 16] {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { json_put_items(x, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> [T; 16] fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> [T; 16] fails { std.json.Bad } {
+        let inner: u64 = json_tuple_open(bytes, mut at, depth)?
+        let x0: T = std.Json.from_json_at(bytes, mut at, inner)?
+        let x1: T = json_next_item(bytes, mut at, inner)?
+        let x2: T = json_next_item(bytes, mut at, inner)?
+        let x3: T = json_next_item(bytes, mut at, inner)?
+        let x4: T = json_next_item(bytes, mut at, inner)?
+        let x5: T = json_next_item(bytes, mut at, inner)?
+        let x6: T = json_next_item(bytes, mut at, inner)?
+        let x7: T = json_next_item(bytes, mut at, inner)?
+        let x8: T = json_next_item(bytes, mut at, inner)?
+        let x9: T = json_next_item(bytes, mut at, inner)?
+        let x10: T = json_next_item(bytes, mut at, inner)?
+        let x11: T = json_next_item(bytes, mut at, inner)?
+        let x12: T = json_next_item(bytes, mut at, inner)?
+        let x13: T = json_next_item(bytes, mut at, inner)?
+        let x14: T = json_next_item(bytes, mut at, inner)?
+        let x15: T = json_next_item(bytes, mut at, inner)?
+        json_tuple_close(bytes, mut at)?;
+        [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15]
+    }
+    fn absent() -> [T; 16] fails { std.json.Bad } {
+        [
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+            std.Json.absent()?, std.Json.absent()?, std.Json.absent()?, std.Json.absent()?,
+        ]
     }
 }
 
