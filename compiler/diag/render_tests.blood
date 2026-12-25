@@ -336,6 +336,15 @@ test "drive render: unknown field names the type and the fields it has" {
     let vhl = render_diag_human(vlen4)
     assert vhl.contains("no variant `len` on Kind: it has `A`, `B`, `C`, ... (4 variants)") && !vhl.contains("x.len()")
     assert diag_hint_pres(vlen4, Option.None) == ""
+    // A guess at what `@derive(std.Enum)` adds says so; any other name stays a plain typo.
+    for guess in ["variants", "all", "from_index", "COUNT"] {
+        let missed = blood.Diag { args: [blood.DiagArg.Word { text: guess.clone() }, blood.DiagArg.Word { text: "<enum>" }, blood.DiagArg.Word { text: "Kind" }, blood.DiagArg.Word { text: "A" }], ..v3.clone() }
+        let hint = diag_hint_pres(missed, Option.None)
+        assert hint.contains("`@derive(std.Enum)`") && hint.contains("`Kind.values()`")
+    }
+    let unnamed = blood.Diag { args: [blood.DiagArg.Word { text: "variants" }, blood.DiagArg.Word { text: "<enum>" }, blood.DiagArg.Word { text: "this enum" }, blood.DiagArg.Word { text: "A" }], ..v3.clone() }
+    assert diag_hint_pres(unnamed, Option.None).contains("`T.values()`")
+    assert diag_hint_pres(v3, Option.None) == ""
 }
 
 priv fn rt_mismatch(types: blood.TyTree, found: blood.TyTree) -> blood.Diag {
@@ -1376,6 +1385,8 @@ test "render hint: .Ffi package cap, parallel/lifted closure service_wiring, lay
     // Bug 3: DotCall migration/typo suggestion table.
     assert hint_for_word(blood.Code.DotCall, "count_ones").contains("popcount()")
     assert hint_for_word(blood.Code.DotCall, "count_zeros").contains("popcount()")
+    assert hint_for_word(blood.Code.DotCall, "ordinal").contains("`x.index()`")
+    assert hint_for_word(blood.Code.DotCall, "discriminant") == hint_for_word(blood.Code.DotCall, "ordinal")
     assert hint_for_word(blood.Code.DotCall, "is_empty").contains("`[T; N]`")
     assert hint_for_word(blood.Code.DotCall, "push_str").contains("s.push(")
     assert hint_for_word(blood.Code.DotCall, "to_string").contains("std.text.show")
@@ -1936,6 +1947,15 @@ test "drive render: trait_impl hint respects TraitImplOwner and never suggests o
         == "add `@derive(std.Show)` on `app.Local`, or write `impl std.Show for app.Local { ... }`"
     assert diag_hint(rt_trait_diag(3, local_ty, .LocalType, false), names)
         == "write `impl app.Metric for app.Local { ... }`"
+    // `Look.values()` and `look.index()` need a trait the body doesn't write, so the checker names it.
+    for tr in ["std.Name", "std.FromName", "std.Variants", "std.EnumTag", "std.arena.Ordinal"] {
+        let miss = blood.Diag {
+            code: blood.Code.TraitImpl
+            site: blood.Site.Whole
+            args: [.Def(blood.SlotPath { slots: [99] }), .Word(tr.clone()), .Ty(local_ty.clone()), .ImplOwner { owner: .LocalType, generic: false }]
+        }
+        assert diag_hint(miss, names) == "add `@derive($tr)` on `app.Local`, or write `impl $tr for app.Local { ... }`"
+    }
 
     // 5. Type parameter: suggest a trait bound, never @derive or impl. A bound doesn't cover a view of it.
     assert diag_hint(rt_trait_diag(0, param_ty, .TypeParam, false), names)

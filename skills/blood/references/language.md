@@ -363,6 +363,20 @@ schedule({ => refresh() })
 `@derive(Copy, Eq, Ord, Hash, Show, Default, std.Draw, bind.Pack, cli.Command, abi.C, abi.Metal)` writes the impls (`@derive(abi.C)` also works on `extern service` and `@export` fns; `@derive(Copy)` is the structural marker on a struct or enum)
 from the type; a hand-written switch over the same enum drifts.
 
+`@derive(std.Enum)` on an enum without fields lists and numbers its variants, so no table of them
+is written by hand. After `@derive(Copy, Eq, std.Enum) pub enum Look { Sword, LongBow }`:
+
+| Call | Result |
+|---|---|
+| `Look.values()`, `Look.count()` | every variant in the order declared, and how many there are |
+| `x.index()` | the variant's place in the declaration, from 0 |
+| `Look.of(1)`, `Look.at(1)` | the variant at a place: `of` traps when there is none, `at` returns an `Option` |
+| `x.name()`, `Look.from_name("long_bow")` | its snake_case name, and the way back as an `Option`; `@std.Name(text: "bow")` on a variant sets another name |
+
+It is short for `std.Name`, `std.FromName`, `std.Variants` and `std.arena.Ordinal`, which can also be
+derived one by one. `@derive(std.Name)` and `@derive(std.EnumTag)` (`x.tag()`, the number) also take
+enums whose variants have fields.
+
 Do not put `Clone` or `std.Clone` in `@derive(...)` (refused at resolve with `derive_attr`) and do
 not write an explicit `impl std.Clone` (refused with `unsupported_type`). `.clone()` is built in,
 and `std.Clone` is decided structurally from a type's parts: a non-linear, non-`@interior_mut`

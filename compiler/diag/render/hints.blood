@@ -351,7 +351,7 @@ pub fn diag_hint(d: blood.Diag, names: blood.drive_core.SlotNames) -> str {
             "pass a mutable variable, field, or element directly; for `if`, `match`, or other control flow, move the call into each branch so writes are not lost on a copy (bind a fresh value to a local only when you intend to mutate that new value)"
         blood.Code.LinearNotConsumed => linear_not_consumed_hint(d, names.pres)
         blood.Code.UnknownField => {
-            if blood.unknown_field_is_variant(d) { return "" }
+            if blood.unknown_field_is_variant(d) { return enum_member_hint(d) }
             let field = hint_word(d)
             if field == "len" || field == "is_empty" || field == "cap" {
                 "`len` and `is_empty` are methods: write `v.len()` (on `str`, `[T]`, `[T; N]`, `Vec<T>`, `Map<K, V>`, `Set<T>` and `std.bytes.Bytes`) and `v.is_empty()`, and use `v.cap()` only where the collection declares it"
@@ -398,6 +398,8 @@ priv fn is_derivable_trait_name(name: str) -> bool {
         || name == "std.Default" || name == "Default"
         || name == "std.Json" || name == "Json"
         || name == "std.Name" || name == "Name"
+        || name == "std.FromName" || name == "std.Variants" || name == "std.EnumTag"
+        || name == "std.arena.Ordinal"
         || name == "bind.Pack"
         || name == "cli.Command" || name == "cli.Value"
 }
@@ -551,7 +553,7 @@ priv fn trait_impl_hint(d: blood.Diag, names: blood.drive_core.SlotNames) -> str
 priv struct DotCallHint { priv member: str, priv hint: str }
 
 /// Single migration/typo table for rejected `.method()` calls (`Code.DotCall`).
-priv const DOT_CALL_HINTS: [DotCallHint; 24] = [
+priv const DOT_CALL_HINTS: [DotCallHint; 25] = [
     DotCallHint { member: "len", hint: "`x.len()` is the length method on `str`, `[T]`, `[T; N]`, `Vec<T>`, `Map<K, V>`, `Set<T>` and `std.bytes.Bytes`; this receiver declares no `len`, so check its type" },
     DotCallHint { member: "count_ones", hint: "use `x.popcount()` on unsigned integers (`u8`, `u16`, `u32`, `u64`); for signed integers convert first (e.g. `x.to_u64().popcount()`)" },
     DotCallHint { member: "count_zeros", hint: "Blood provides `x.popcount()`, `x.leading_zeros()` and `x.trailing_zeros()` on `u8`/`u16`/`u32`/`u64` — for zero bits on an `N`-bit unsigned integer write `N - x.popcount()` (e.g. `64 - x.popcount()`)" },
@@ -575,8 +577,22 @@ priv const DOT_CALL_HINTS: [DotCallHint; 24] = [
     DotCallHint { member: "to_uppercase", hint: "use `s.upper()` (`std.text.upper(s)`) on `str`, `std.text.upper_char(c)` on a `std.text.Char`, and `std.text.ascii_upper(b)` on an ASCII byte" },
     DotCallHint { member: "capacity", hint: "`Vec<T>` and `std.bytes.Bytes` use `.cap()` (use `v.reserve(spare)` to grow); `Map`, `Set`, and `VecDeque` use `.capacity()`" },
     DotCallHint { member: "abs", hint: "`i8`, `i16`, `i32`, `i64`, `f32` and `f64` have `x.abs()`; an unsigned integer is never negative, and the distance between two is `if a > b { a - b } else { b - a }`" },
+    DotCallHint { member: "ordinal", hint: "an enum without fields that has `@derive(std.Enum)` gives `x.index()`, the place of its variant in the declaration, from 0, and `T.of(i)` for the way back; with fields, `@derive(std.EnumTag)` gives `x.tag()`" },
     DotCallHint { member: "to_owned", hint: "`.to_owned()` converts a `view` (such as `view str`) to an owned value (slices `[T]` use `.to_vec()`); `str` and `s[a..b]` without an expected `view str` already have type `str` — use `.clone()` to duplicate `str` or other owned values, or omit it when no copy is needed" },
 ]
+
+/// For `Look.variants()` and the like, where the missing variant is a guess at what
+/// `@derive(std.Enum)` adds to an enum: how to get it. The right names, such as `Look.values()`,
+/// find their trait and get [[trait_impl_hint]].
+priv fn enum_member_hint(d: blood.Diag) -> str {
+    match hint_word(d) {
+        "variants" | "all" | "iter" | "from_index" | "from_str" | "VARIANTS" | "VALUES" | "ALL" | "COUNT" => {
+            let owner = if d.args.len() > 2 && d.args[2] is blood.DiagArg.Word { text } && !text.contains(" ") { text.clone() } else { "T" }
+            "`@derive(std.Enum)` on an enum without fields gives `$owner.values()`, all its variants in order, `$owner.count()`, `$owner.at(i)` and `$owner.from_name(s)`"
+        }
+        _ => ""
+    }
+}
 
 priv fn dot_call_hint(d: blood.Diag) -> str {
     if d.args.len() >= 2 && d.args[1] is blood.DiagArg.Def { .. } { return "" }
@@ -585,6 +601,7 @@ priv fn dot_call_hint(d: blood.Diag) -> str {
         "append" => "extend"
         "bytes" | "to_bytes" => "as_bytes"
         "char_at" => "byte_at"
+        "discriminant" => "ordinal"
         "into_iter" => "iter"
         "substring" | "substr" => "slice"
         "to_i64" | "to_f64" | "parse_f64" => "to_u64"

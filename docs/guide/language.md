@@ -18,6 +18,7 @@ A `T.f` that takes a `T` first is a method. Constructors: `T.new`, `T.from_*`, `
 - Struct fields may have defaults; `Row { n: 6, ..old }` takes the rest from `old` (moving fields that aren't `Copy`), `Row { next, n: 0 }` shorthands a local. Recursive structs use `Vec`/`Box`; enums can recurse.
 - In a call, labels after the other arguments fill one struct parameter: `list("ab", offset: 5)` is `list("ab", .{ offset: 5 })`. A label never names a parameter.
 - Enums: `Shape.Pt(3, 4)` or `.Pt(3, 4)`; a sole named field sits at position 0 (`Option.Some(x)`, `.Ok(v)`, `.Err(e)`); multi-field use braces `.Note { tag: "ok" }`; units `.None`, `.Empty`. No bare `Some(x)`/`Ok(x)`: write `.Some(x)` where the type is known, else `Option.Some(x)`.
+- `@derive(std.Enum)` on an enum without fields: `T.values()` (all variants, in order), `T.count()`, `T.of(i)` (traps) / `T.at(i)` (`Option`), `T.from_name("open")` (`Option`), `x.index()`, `x.name()`.
 - `type Percent = u64 where self <= 100` traps on violation; `Percent.check(n)` -> `Option`.
 - `let` is mutable (no `mut`). Params are read borrows unless `mut`/`move`; repeat at call sites (dot receiver `mut` automatic). `@derive(Copy)` copies; `linear` consumes once; others affine (move/`.clone()`).
 
